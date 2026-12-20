@@ -1,9 +1,7 @@
-import { demoPortrait } from "../demo-data";
+import { STARTER_PHOTOS } from "../demo-data";
 
-export function starterPortraits(name: string, accent = "#39E879"): string[] {
-  return [0, 1, 2, 3, 4].map((slot) =>
-    demoPortrait(`${name.slice(0, 1)}${slot + 1}`, slot % 2 === 0 ? accent : "#F5F3EC"),
-  );
+export function starterPortraits(_name?: string, _accent = "#39E879"): string[] {
+  return [...STARTER_PHOTOS];
 }
 
 function drawToJpeg(source: CanvasImageSource, width: number, height: number): string {

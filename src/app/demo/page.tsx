@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActivityBadge } from "@/components/ActivityBadge";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { DEMO_PEOPLE, demoPortrait } from "@/lib/demo-data";
+import { DEMO_PEOPLE } from "@/lib/demo-data";
 
 type DemoScreen = "closed" | "home" | "nearby" | "profile" | "inbox" | "leave";
 
@@ -62,7 +62,7 @@ export default function DemoPage() {
           <p className="muted mt-2">Fictional demo cards. Not live discovery.</p>
           <article className="card mt-5 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={demoPortrait(person.displayName, person.accent)} alt="" className="aspect-[3/4] w-full object-cover" />
+            <img src={person.photos[0]} alt="" className="aspect-[3/4] w-full object-cover" />
             <div className="p-4">
               <div className="flex items-center gap-2">
                 <p className="display text-3xl">
@@ -90,12 +90,12 @@ export default function DemoPage() {
       {screen === "profile" ? (
         <section className="pb-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={demoPortrait(person.displayName, person.accent)} alt="" className="aspect-[3/4] w-full object-cover" />
+          <img src={person.photos[0]} alt="" className="aspect-[3/4] w-full object-cover" />
           <div className="mt-3 flex gap-2 px-6">
             {[1, 2, 3, 4, 5].map((slot) => (
               <div key={slot} className="h-16 w-12 overflow-hidden rounded-xl border border-[var(--line)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={demoPortrait(`${person.displayName}${slot}`, person.accent)} alt="" className="h-full w-full object-cover" />
+                <img src={person.photos[slot - 1]} alt="" className="h-full w-full object-cover" />
               </div>
             ))}
           </div>

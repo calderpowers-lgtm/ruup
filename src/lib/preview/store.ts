@@ -1,4 +1,4 @@
-import { DEMO_PEOPLE, demoPortrait } from "../demo-data";
+import { DEMO_PEOPLE } from "../demo-data";
 import { getZonedParts, zonedLocalToUtc } from "../night";
 import type {
   BlockRecord,
@@ -12,7 +12,9 @@ import type {
   UserRecord,
 } from "../types";
 
-export const PREVIEW_STORE_KEY = "ruup.preview.v1";
+export const PREVIEW_STORE_KEY = "ruup.preview.v2";
+export const LEGACY_PREVIEW_STORE_KEY = "ruup.preview.v1";
+export const CATALOG_VERSION = 2;
 
 export interface PreviewClock {
   now: string | null;
@@ -22,6 +24,7 @@ export interface PreviewClock {
 export interface PreviewState {
   sessionUserId: string | null;
   clock: PreviewClock;
+  catalogVersion?: number;
   users: UserRecord[];
   profiles: ProfileRecord[];
   nightStatus: NightStatusRecord[];
@@ -37,10 +40,6 @@ function demoProfile(person: (typeof DEMO_PEOPLE)[number], index: number): {
   user: UserRecord;
   profile: ProfileRecord;
 } {
-  const genders: Gender[] = ["woman", "man", "nonbinary", "woman"];
-  const photos = [0, 1, 2, 3, 4].map((slot) =>
-    demoPortrait(`${person.displayName}${slot + 1}`, slot % 2 === 0 ? person.accent : "#F5F3EC"),
-  );
   return {
     user: {
       id: person.id,
@@ -55,8 +54,8 @@ function demoProfile(person: (typeof DEMO_PEOPLE)[number], index: number): {
       userId: person.id,
       displayName: person.displayName,
       bio: person.bio,
-      gender: genders[index] ?? "other",
-      preferredGenders: ["woman", "man", "nonbinary", "other"],
+      gender: person.gender as Gender,
+      preferredGenders: person.preferredGenders,
       minAge: 18,
       maxAge: 99,
       maxDistanceMi: 25,
@@ -67,10 +66,10 @@ function demoProfile(person: (typeof DEMO_PEOPLE)[number], index: number): {
       lastActiveAt: person.onlineNow
         ? "2026-12-21T04:29:00.000Z"
         : "2026-12-21T04:18:00.000Z",
-      photos,
-      prompts: [{ prompt: "Tonight I am looking for", answer: person.bio }],
-      transgenderIdentity: "undisclosed",
-      transFilterConsent: false,
+      photos: person.photos,
+      prompts: person.prompts,
+      transgenderIdentity: person.transgenderIdentity,
+      transFilterConsent: person.transFilterConsent,
       includeTransProfiles: true,
       preferencesComplete: true,
       verificationStatus: "approved",
@@ -92,11 +91,16 @@ function defaultPreviewClock(): PreviewClock {
   return { now: night.toISOString(), timeZone };
 }
 
+function seededDemo() {
+  return DEMO_PEOPLE.map(demoProfile);
+}
+
 export function emptyPreviewState(): PreviewState {
-  const seeded = DEMO_PEOPLE.map(demoProfile);
+  const seeded = seededDemo();
   return {
     sessionUserId: null,
     clock: defaultPreviewClock(),
+    catalogVersion: CATALOG_VERSION,
     users: seeded.map((item) => item.user),
     profiles: seeded.map((item) => item.profile),
     nightStatus: [],
@@ -109,9 +113,41 @@ export function emptyPreviewState(): PreviewState {
   };
 }
 
+function refreshDemoCatalog(state: PreviewState): PreviewState {
+  const seeded = seededDemo();
+  const demoIds = new Set(seeded.map((item) => item.user.id));
+  return {
+    ...state,
+    catalogVersion: CATALOG_VERSION,
+    users: [...state.users.filter((user) => !user.id.startsWith("demo-")), ...seeded.map((item) => item.user)],
+    profiles: [
+      ...state.profiles.filter((profile) => !profile.userId.startsWith("demo-")),
+      ...seeded.map((item) => item.profile),
+    ],
+    nightStatus: state.nightStatus.filter((item) => !item.userId.startsWith("demo-") || demoIds.has(item.userId)),
+    passes: state.passes.filter((pass) => !pass.passedId.startsWith("demo-") || demoIds.has(pass.passedId)),
+    blocks: state.blocks.filter(
+      (block) =>
+        (!block.blockerId.startsWith("demo-") || demoIds.has(block.blockerId)) &&
+        (!block.blockedId.startsWith("demo-") || demoIds.has(block.blockedId)),
+    ),
+  };
+}
+
+function needsCatalogRefresh(state: PreviewState): boolean {
+  if (state.catalogVersion !== CATALOG_VERSION) return true;
+  const demoProfiles = state.profiles.filter((profile) => profile.userId.startsWith("demo-"));
+  if (demoProfiles.length !== DEMO_PEOPLE.length) return true;
+  return demoProfiles.some(
+    (profile) =>
+      profile.photos.length < 3 ||
+      profile.photos.some((photo) => photo.startsWith("data:image/svg") || !photo.includes("/demo-photos/")),
+  );
+}
+
 export function loadPreviewState(): PreviewState {
   if (typeof window === "undefined") return emptyPreviewState();
-  const raw = window.localStorage.getItem(PREVIEW_STORE_KEY);
+  const raw = window.localStorage.getItem(PREVIEW_STORE_KEY) ?? window.localStorage.getItem(LEGACY_PREVIEW_STORE_KEY);
   if (!raw) {
     const fresh = emptyPreviewState();
     savePreviewState(fresh);
@@ -119,10 +155,19 @@ export function loadPreviewState(): PreviewState {
   }
   try {
     const parsed = JSON.parse(raw) as PreviewState;
-    if (!parsed.users?.length) return emptyPreviewState();
-    return parsed;
+    if (!parsed.users?.length) {
+      const fresh = emptyPreviewState();
+      savePreviewState(fresh);
+      return fresh;
+    }
+    const next = needsCatalogRefresh(parsed) ? refreshDemoCatalog(parsed) : parsed;
+    savePreviewState(next);
+    window.localStorage.removeItem(LEGACY_PREVIEW_STORE_KEY);
+    return next;
   } catch {
-    return emptyPreviewState();
+    const fresh = emptyPreviewState();
+    savePreviewState(fresh);
+    return fresh;
   }
 }
 
@@ -138,5 +183,6 @@ export function savePreviewState(state: PreviewState): void {
 export function resetPreviewState(): PreviewState {
   const fresh = emptyPreviewState();
   savePreviewState(fresh);
+  if (typeof window !== "undefined") window.localStorage.removeItem(LEGACY_PREVIEW_STORE_KEY);
   return fresh;
 }

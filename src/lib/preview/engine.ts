@@ -21,6 +21,7 @@ import type {
   PublicProfile,
   UserRecord,
 } from "../types";
+import { demoPerson } from "../demo-data";
 import { compressImageFile, starterPortraits } from "./photos";
 import {
   loadPreviewState,
@@ -644,18 +645,19 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       const otherAge = ageOnDate(otherUser.dateOfBirth, now, profile.timeZone);
       if (!mutuallyCompatible(profile, other, myAge, otherAge)) continue;
       if (otherAge < profile.minAge || otherAge > profile.maxAge) continue;
-      const minutesAgo = other.userId === "demo-jun" || other.userId === "demo-rio" ? 8 : 0;
+      const demo = demoPerson(other.userId);
+      const minutesAgo = demo?.minutesAgo ?? 0;
       const lastActiveAt = new Date(now.getTime() - minutesAgo * 60 * 1000).toISOString();
       people.push(
         toPublic(other, otherAge, {
           activityLabel: activityLabel(lastActiveAt, now).label,
           onlineNow: activityLabel(lastActiveAt, now).onlineNow,
+          distanceLabel: demo?.distanceLabel ?? "Nearby",
         }),
       );
     }
-    const labeled = people.map((person, index) => ({
+    const labeled = people.map((person) => ({
       ...person,
-      distanceLabel: ["< 0.5 mi", "1.2 mi", "3 mi", "2.4 mi"][index] ?? "Nearby",
       fictional: true,
     }));
     const lastPass = [...state.passes]
@@ -678,11 +680,14 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
     const other = state.profiles.find((item) => item.userId === otherId);
     const otherUser = state.users.find((item) => item.id === otherId);
     if (!other || !otherUser) throw new ApiError(404, "NOT_FOUND", "Profile not found.");
+    const demo = demoPerson(otherId);
+    const minutesAgo = demo?.minutesAgo ?? 0;
+    const lastActiveAt = new Date(now.getTime() - minutesAgo * 60 * 1000).toISOString();
     persist(state);
     return toPublic(other, ageOnDate(otherUser.dateOfBirth, now, profile.timeZone), {
-      distanceLabel: "< 0.5 mi",
-      activityLabel: activityLabel(other.lastActiveAt, now).label,
-      onlineNow: activityLabel(other.lastActiveAt, now).onlineNow,
+      distanceLabel: demo?.distanceLabel ?? "< 0.5 mi",
+      activityLabel: activityLabel(lastActiveAt, now).label,
+      onlineNow: activityLabel(lastActiveAt, now).onlineNow,
       fictional: isDemoId(otherId),
     }) as T;
   }
@@ -830,7 +835,7 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
         id: newId(),
         conversationId,
         senderId: otherId,
-        body: "Yes. Still nearby if you want to meet.",
+        body: demoPerson(otherId)?.reply ?? "Yes. Still nearby if you want to meet.",
         createdAt: now.toISOString(),
         deliveredAt: now.toISOString(),
         readAt: null,
