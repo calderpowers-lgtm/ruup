@@ -113,8 +113,9 @@ export default function NearbyPage() {
       ) : null}
 
       {current ? (
-        <article
+          <article
           className="card mt-5 overflow-hidden"
+          style={{ touchAction: "pan-y" }}
           onPointerDown={(event) => {
             startX.current = event.clientX;
           }}
@@ -123,6 +124,9 @@ export default function NearbyPage() {
             const delta = event.clientX - startX.current;
             startX.current = null;
             if (delta < -70) pass(current.id).catch(() => undefined);
+          }}
+          onPointerCancel={() => {
+            startX.current = null;
           }}
         >
           <Link href={`/app/person/?id=${current.id}`} className="block">

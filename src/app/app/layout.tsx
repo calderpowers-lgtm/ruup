@@ -55,7 +55,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <MeContext.Provider value={{ me, refresh }}>
       <div className="phone-shell pb-28">
         <header className="px-6 pt-5">
-          <Wordmark size="sm" />
+          <div className="flex items-center gap-2">
+            <Wordmark size="sm" />
+            {me?.id === "preview-guest" ? (
+              <span className="badge bg-[var(--green)] text-[#101110]">DEMO</span>
+            ) : null}
+          </div>
           <p className="muted mt-2 text-xs">Browser-only preview · fictional profiles</p>
           {me?.onDanceFloor ? (
             <div className="mt-3">

@@ -12,23 +12,21 @@ export default function WelcomePage() {
           <BrandMark size={88} />
         </div>
         <div className="mt-8">
-          <Wordmark size="lg" showTagline />
+          <Wordmark size="lg" />
         </div>
-        <p className="mt-4 text-lg text-[var(--text)]">Meet tonight.</p>
-        <p className="muted mt-4 max-w-xs text-base leading-7">
-          Set your profile. Set your standards. Join the dance floor.
-        </p>
-        <p className="badge mt-4 bg-white/6 text-[var(--muted)]">Browser-only preview · fictional profiles</p>
+        <h1 className="display mt-6 text-5xl leading-none">Your night isn’t over.</h1>
+        <p className="mt-4 max-w-xs text-lg leading-7 text-[var(--text)]">A dating app for right now, tonight.</p>
+        <p className="badge mt-5 bg-white/6 text-[var(--muted)]">Browser-only preview · fictional profiles</p>
       </div>
       <div className="fade-up space-y-3">
         <Link href="/signup" className="btn btn-green w-full">
-          Create account
-        </Link>
-        <Link href="/login" className="btn btn-ghost w-full">
-          Sign in
+          Get started
         </Link>
         <Link href="/demo" className="btn btn-ghost w-full">
-          Open Demo Mode
+          Try Demo Mode
+        </Link>
+        <Link href="/login" className="muted block pt-1 text-center text-sm">
+          Sign in
         </Link>
         <p className="muted px-8 pt-2 text-center text-xs leading-5">
           Adults only. 18+ eligibility is separate from selfie verification.

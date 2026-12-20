@@ -24,7 +24,9 @@ import type {
 import { demoPerson } from "../demo-data";
 import { compressImageFile, starterPortraits } from "./photos";
 import {
+  DEMO_GUEST_ID,
   loadPreviewState,
+  prepareDemoSession,
   resetPreviewState,
   savePreviewState,
   type PreviewState,
@@ -52,6 +54,25 @@ function pairKey(a: string, b: string): [string, string] {
 
 function isDemoId(id: string): boolean {
   return id.startsWith("demo-");
+}
+
+function otherActivity(other: ProfileRecord, now: Date) {
+  const demo = demoPerson(other.userId);
+  if (!demo) return activityLabel(other.lastActiveAt, now);
+  const lastActiveAt = new Date(now.getTime() - demo.minutesAgo * 60 * 1000).toISOString();
+  return activityLabel(lastActiveAt, now);
+}
+
+function demoReply(otherId: string, priorCount: number) {
+  const person = demoPerson(otherId);
+  if (!person) return "Yes. Still nearby if you want to meet.";
+  if (priorCount <= 2) return person.reply;
+  const followUps = [
+    "Still nearby. Tell me where you ended up.",
+    "I can meet in a few if the night still feels easy.",
+    "Send the spot. I'll head that way.",
+  ];
+  return followUps[priorCount % followUps.length];
 }
 
 function browserTimeZone(): string {
@@ -201,8 +222,8 @@ function listInbox(state: PreviewState, user: UserRecord, now: Date) {
     const item: InboxItem = {
       id: row.id,
       otherUser: toPublic(other, ageOnDate(otherUser.dateOfBirth, now, other.timeZone), {
-        activityLabel: activityLabel(other.lastActiveAt, now).label,
-        onlineNow: activityLabel(other.lastActiveAt, now).onlineNow,
+        activityLabel: otherActivity(other, now).label,
+        onlineNow: otherActivity(other, now).onlineNow,
       }),
       status: row.status,
       lastMessage: last?.body ?? "",
@@ -292,8 +313,8 @@ function conversationView(state: PreviewState, user: UserRecord, conversationId:
     id: conversation.id,
     status: conversation.status,
     otherUser: toPublic(other, ageOnDate(otherUser.dateOfBirth, now, other.timeZone), {
-      activityLabel: activityLabel(other.lastActiveAt, now).label,
-      onlineNow: activityLabel(other.lastActiveAt, now).onlineNow,
+      activityLabel: otherActivity(other, now).label,
+      onlineNow: otherActivity(other, now).onlineNow,
     }),
     initiatorId: conversation.initiatorId,
     expiresAt: conversation.expiresAt,
@@ -396,6 +417,26 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
   if (url.pathname === "/api/preview/reset" && method === "POST") {
     resetPreviewState();
     return { ok: true } as T;
+  }
+
+  if (url.pathname === "/api/preview/demo" && method === "POST") {
+    const timeZone = browserTimeZone();
+    const parts = getZonedParts(new Date(), timeZone);
+    const nightNow = zonedLocalToUtc(timeZone, parts.year, parts.month, parts.day, 23, 30, 0);
+    const current = previewNow(state);
+    const night = getNightSession(current, timeZone);
+    if (night.phase !== "open") {
+      state.clock.now = nightNow.toISOString();
+      state.clock.timeZone = timeZone;
+    } else if (!state.clock.now) {
+      state.clock.now = nightNow.toISOString();
+      state.clock.timeZone = timeZone;
+    }
+    const demoNow = previewNow(state);
+    cleanup(state, demoNow);
+    prepareDemoSession(state, demoNow, timeZone);
+    persist(state);
+    return { ok: true, userId: DEMO_GUEST_ID } as T;
   }
 
   if (url.pathname === "/api/preview/clock" && method === "POST") {
@@ -830,12 +871,13 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       const conversation = state.conversations.find((item) => item.id === conversationId);
       if (!conversation) throw new ApiError(404, "NOT_FOUND", "Conversation not found.");
       const otherId = conversation.userA === user.id ? conversation.userB : conversation.userA;
+      const priorCount = state.messages.filter((message) => message.conversationId === conversationId).length;
       conversation.status = "active";
       state.messages.push({
         id: newId(),
         conversationId,
         senderId: otherId,
-        body: demoPerson(otherId)?.reply ?? "Yes. Still nearby if you want to meet.",
+        body: demoReply(otherId, priorCount),
         createdAt: now.toISOString(),
         deliveredAt: now.toISOString(),
         readAt: null,

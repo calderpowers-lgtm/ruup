@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { ActivityBadge } from "@/components/ActivityBadge";
 import { api, ApiError } from "@/lib/client";
 import type { ConversationView } from "@/lib/types";
@@ -20,6 +20,9 @@ function ThreadView() {
   const [conversation, setConversation] = useState<ConversationView | null>(null);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
+  const [typing, setTyping] = useState(false);
+  const replyTimer = useRef<number | null>(null);
+  const queuedReply = useRef<string | null>(null);
 
   async function load() {
     if (!id) return;
@@ -40,9 +43,20 @@ function ThreadView() {
     return () => {
       window.clearTimeout(start);
       clearInterval(timer);
+      if (replyTimer.current != null) window.clearTimeout(replyTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  function queueSimulatedReply(conversationId: string) {
+    if (queuedReply.current === conversationId) return;
+    queuedReply.current = conversationId;
+    setTyping(true);
+    const delay = 1600 + Math.round(Math.random() * 800);
+    replyTimer.current = window.setTimeout(() => {
+      void simulateReply();
+    }, delay);
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -53,16 +67,34 @@ function ThreadView() {
       });
       setConversation(data);
       setBody("");
+      queueSimulatedReply(data.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not send.");
     }
   }
 
+  useEffect(() => {
+    if (!conversation || typing) return;
+    const last = conversation.messages.at(-1);
+    const outgoingRequest =
+      conversation.status === "request" && conversation.initiatorId !== conversation.otherUser.id;
+    if (last?.mine && outgoingRequest) queueSimulatedReply(conversation.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversation, typing]);
+
   async function simulateReply() {
+    if (replyTimer.current != null) {
+      window.clearTimeout(replyTimer.current);
+      replyTimer.current = null;
+    }
     try {
       const data = await api<ConversationView>(`/api/conversations/${id}/simulate-reply`, { method: "POST" });
       setConversation(data);
+      setTyping(false);
+      queuedReply.current = null;
     } catch (err) {
+      setTyping(false);
+      queuedReply.current = null;
       setError(err instanceof ApiError ? err.message : "Could not simulate a reply.");
     }
   }
@@ -97,13 +129,21 @@ function ThreadView() {
         {conversation.messages.map((message) => (
           <div key={message.id} className={`max-w-[80%] rounded-3xl px-4 py-3 ${message.mine ? "ml-auto bg-[var(--green)] text-[#101110]" : "bg-white/8"}`}>
             <p>{message.body}</p>
-            {message.mine ? <p className="mt-1 text-[10px] uppercase opacity-70">{message.delivery}</p> : null}
+            <p className="mt-1 text-[10px] uppercase opacity-70">
+              {new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+              {message.mine ? ` · ${message.delivery}` : ""}
+            </p>
           </div>
         ))}
+        {typing ? (
+          <div className="max-w-[80%] rounded-3xl bg-white/8 px-4 py-3">
+            <p className="muted text-sm">{conversation.otherUser.displayName} is typing…</p>
+          </div>
+        ) : null}
       </div>
       {conversation.restriction ? <p className="muted mt-4 text-sm">{conversation.restriction}</p> : null}
       {error ? <p className="mt-2 text-sm text-[var(--danger)]">{error}</p> : null}
-      {conversation.status === "request" && conversation.initiatorId === conversation.messages[0]?.senderId ? (
+      {conversation.messages.at(-1)?.mine ? (
         <button className="btn btn-ghost mt-4 w-full" type="button" onClick={simulateReply}>
           Simulate reply
         </button>

@@ -1,5 +1,5 @@
-import { DEMO_PEOPLE } from "../demo-data";
-import { getZonedParts, zonedLocalToUtc } from "../night";
+import { DEMO_PEOPLE, STARTER_PHOTOS } from "../demo-data";
+import { getNightSession, getZonedParts, sessionBounds, zonedLocalToUtc } from "../night";
 import type {
   BlockRecord,
   ConversationRecord,
@@ -12,9 +12,10 @@ import type {
   UserRecord,
 } from "../types";
 
-export const PREVIEW_STORE_KEY = "ruup.preview.v2";
-export const LEGACY_PREVIEW_STORE_KEY = "ruup.preview.v1";
-export const CATALOG_VERSION = 2;
+export const PREVIEW_STORE_KEY = "ruup.preview.v3";
+export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v2", "ruup.preview.v1"];
+export const CATALOG_VERSION = 3;
+export const DEMO_GUEST_ID = "preview-guest";
 
 export interface PreviewClock {
   now: string | null;
@@ -147,7 +148,10 @@ function needsCatalogRefresh(state: PreviewState): boolean {
 
 export function loadPreviewState(): PreviewState {
   if (typeof window === "undefined") return emptyPreviewState();
-  const raw = window.localStorage.getItem(PREVIEW_STORE_KEY) ?? window.localStorage.getItem(LEGACY_PREVIEW_STORE_KEY);
+  const raw =
+    window.localStorage.getItem(PREVIEW_STORE_KEY) ??
+    LEGACY_PREVIEW_STORE_KEYS.map((key) => window.localStorage.getItem(key)).find(Boolean) ??
+    null;
   if (!raw) {
     const fresh = emptyPreviewState();
     savePreviewState(fresh);
@@ -162,7 +166,7 @@ export function loadPreviewState(): PreviewState {
     }
     const next = needsCatalogRefresh(parsed) ? refreshDemoCatalog(parsed) : parsed;
     savePreviewState(next);
-    window.localStorage.removeItem(LEGACY_PREVIEW_STORE_KEY);
+    for (const key of LEGACY_PREVIEW_STORE_KEYS) window.localStorage.removeItem(key);
     return next;
   } catch {
     const fresh = emptyPreviewState();
@@ -180,9 +184,195 @@ export function savePreviewState(state: PreviewState): void {
   }
 }
 
+function pairKey(a: string, b: string): [string, string] {
+  return a < b ? [a, b] : [b, a];
+}
+
+function minutesBefore(now: Date, minutes: number) {
+  return new Date(now.getTime() - minutes * 60 * 1000).toISOString();
+}
+
+function ensureDemoGuest(state: PreviewState, now: Date, timeZone: string) {
+  const existingUser = state.users.find((user) => user.id === DEMO_GUEST_ID && !user.deletedAt);
+  if (!existingUser) {
+    state.users.push({
+      id: DEMO_GUEST_ID,
+      email: "demo@preview.invalid",
+      passwordHash: "preview-demo",
+      dateOfBirth: "1998-04-12",
+      ageConfirmedAt: now.toISOString(),
+      createdAt: now.toISOString(),
+      deletedAt: null,
+    });
+  }
+  let profile = state.profiles.find((item) => item.userId === DEMO_GUEST_ID);
+  if (!profile) {
+    profile = {
+      userId: DEMO_GUEST_ID,
+      displayName: "Alex",
+      bio: "Out late, easy company, one good conversation.",
+      gender: "nonbinary",
+      preferredGenders: ["woman", "man", "nonbinary", "other"],
+      minAge: 21,
+      maxAge: 39,
+      maxDistanceMi: 10,
+      timeZone,
+      lat: 40.73,
+      lng: -73.99,
+      locationUpdatedAt: now.toISOString(),
+      lastActiveAt: now.toISOString(),
+      photos: [...STARTER_PHOTOS],
+      prompts: [
+        { prompt: "Tonight's move", answer: "One drink, then see who is still interesting." },
+        { prompt: "Drink order", answer: "Something cold with citrus." },
+      ],
+      transgenderIdentity: "no",
+      transFilterConsent: true,
+      includeTransProfiles: true,
+      preferencesComplete: true,
+      verificationStatus: "approved",
+      verificationUpdatedAt: now.toISOString(),
+      notifyEnabled: false,
+      privatePreviews: false,
+      profileComplete: true,
+    };
+    state.profiles.push(profile);
+  } else {
+    profile.timeZone = timeZone;
+    profile.lastActiveAt = now.toISOString();
+    if (profile.photos.length < 5) profile.photos = [...STARTER_PHOTOS];
+    if (!profile.profileComplete || profile.verificationStatus !== "approved" || !profile.preferencesComplete) {
+      profile.displayName = profile.displayName || "Alex";
+      profile.profileComplete = true;
+      profile.preferencesComplete = true;
+      profile.verificationStatus = "approved";
+      profile.photos = profile.photos.length ? profile.photos : [...STARTER_PHOTOS];
+    }
+    if (profile.lat == null || profile.lng == null) {
+      profile.lat = 40.73;
+      profile.lng = -73.99;
+      profile.locationUpdatedAt = now.toISOString();
+    }
+  }
+  return profile;
+}
+
+function seedDemoInbox(state: PreviewState, now: Date, timeZone: string, sessionId: string) {
+  const alreadySeeded = state.conversations.some(
+    (conversation) =>
+      conversation.sessionId === sessionId &&
+      (conversation.userA === DEMO_GUEST_ID || conversation.userB === DEMO_GUEST_ID),
+  );
+  if (alreadySeeded) return;
+  const expiresAt = sessionBounds(sessionId, timeZone).closesAt.toISOString();
+
+  const requests = [
+    { id: "demo-sable", body: "Still out, or already calling it?", minutesAgo: 18 },
+    { id: "demo-rio", body: "The late kitchen is still open if you want company.", minutesAgo: 11 },
+    { id: "demo-quinn", body: "One more song, then somewhere quieter?", minutesAgo: 4 },
+  ];
+  for (const request of requests) {
+    const [userA, userB] = pairKey(DEMO_GUEST_ID, request.id);
+    const conversationId = `demo-request-${request.id}`;
+    const createdAt = minutesBefore(now, request.minutesAgo);
+    state.conversations.push({
+      id: conversationId,
+      sessionId,
+      userA,
+      userB,
+      initiatorId: request.id,
+      status: "request",
+      timeZone,
+      createdAt,
+      expiresAt,
+      lastMessageAt: createdAt,
+    });
+    state.messages.push({
+      id: `${conversationId}-1`,
+      conversationId,
+      senderId: request.id,
+      body: request.body,
+      createdAt,
+      deliveredAt: createdAt,
+      readAt: null,
+    });
+  }
+
+  const chats = [
+    {
+      id: "demo-mira",
+      minutesAgo: 26,
+      lines: [
+        { from: "demo-mira", body: "You still near the river?", offset: 26 },
+        { from: DEMO_GUEST_ID, body: "Yeah. One drink, then a walk.", offset: 22 },
+        { from: "demo-mira", body: "Good. I'm still out.", offset: 16 },
+      ],
+    },
+    {
+      id: "demo-jun",
+      minutesAgo: 9,
+      lines: [
+        { from: "demo-jun", body: "Quiet table if you want it.", offset: 14 },
+        { from: DEMO_GUEST_ID, body: "On my way.", offset: 12 },
+        { from: "demo-jun", body: "Saved you the seat by the window.", offset: 9 },
+      ],
+    },
+  ];
+  for (const chat of chats) {
+    const [userA, userB] = pairKey(DEMO_GUEST_ID, chat.id);
+    const conversationId = `demo-chat-${chat.id}`;
+    const lastAt = minutesBefore(now, chat.minutesAgo);
+    state.conversations.push({
+      id: conversationId,
+      sessionId,
+      userA,
+      userB,
+      initiatorId: chat.id,
+      status: "active",
+      timeZone,
+      createdAt: minutesBefore(now, chat.lines[0].offset),
+      expiresAt,
+      lastMessageAt: lastAt,
+    });
+    chat.lines.forEach((line, index) => {
+      const createdAt = minutesBefore(now, line.offset);
+      const mine = line.from === DEMO_GUEST_ID;
+      state.messages.push({
+        id: `${conversationId}-${index + 1}`,
+        conversationId,
+        senderId: line.from,
+        body: line.body,
+        createdAt,
+        deliveredAt: createdAt,
+        readAt: mine || index < chat.lines.length - 1 ? createdAt : null,
+      });
+    });
+  }
+}
+
+export function prepareDemoSession(state: PreviewState, now: Date, timeZone: string): PreviewState {
+  const profile = ensureDemoGuest(state, now, timeZone);
+  const night = getNightSession(now, profile.timeZone);
+  if (night.phase === "open" && night.sessionId) {
+    const existing = state.nightStatus.find((item) => item.userId === DEMO_GUEST_ID && item.sessionId === night.sessionId);
+    if (existing) {
+      existing.isUp = true;
+      existing.wentUpAt = existing.wentUpAt ?? now.toISOString();
+    } else {
+      state.nightStatus.push({ userId: DEMO_GUEST_ID, sessionId: night.sessionId, isUp: true, wentUpAt: now.toISOString() });
+    }
+    seedDemoInbox(state, now, profile.timeZone, night.sessionId);
+  }
+  state.sessionUserId = DEMO_GUEST_ID;
+  state.catalogVersion = CATALOG_VERSION;
+  return state;
+}
+
 export function resetPreviewState(): PreviewState {
   const fresh = emptyPreviewState();
   savePreviewState(fresh);
-  if (typeof window !== "undefined") window.localStorage.removeItem(LEGACY_PREVIEW_STORE_KEY);
+  if (typeof window !== "undefined") {
+    for (const key of LEGACY_PREVIEW_STORE_KEYS) window.localStorage.removeItem(key);
+  }
   return fresh;
 }
