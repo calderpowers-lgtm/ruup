@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RUUP">
+  <rect width="512" height="512" rx="118" fill="#39E879"/>
+  <path fill="#101110" d="M92 150h42v124c0 34 18 56 46 56s46-22 46-56V150h42v128c0 64-38 106-88 106s-88-42-88-106V150z"/>
+  <path fill="#101110" d="M292 150h42v124c0 34 18 56 46 56s46-22 46-56V150h42v128c0 64-38 106-88 106s-88-42-88-106V150z"/>
+  <rect x="162" y="198" width="32" height="84" rx="16" fill="#101110"/>
+  <rect x="362" y="198" width="32" height="84" rx="16" fill="#101110"/>
+</svg>

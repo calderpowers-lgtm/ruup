@@ -1,0 +1,160 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
+import { ActivityBadge } from "@/components/ActivityBadge";
+import { api, ApiError } from "@/lib/client";
+import type { ConversationView } from "@/lib/types";
+
+function remaining(expiresAt: string, serverNow: string) {
+  const ms = Math.max(0, new Date(expiresAt).getTime() - new Date(serverNow).getTime());
+  const hours = Math.floor(ms / 3600000);
+  const minutes = Math.floor((ms % 3600000) / 60000);
+  return `${hours}h ${minutes}m left · ends 7 a.m.`;
+}
+
+function ThreadView() {
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  const router = useRouter();
+  const [conversation, setConversation] = useState<ConversationView | null>(null);
+  const [body, setBody] = useState("");
+  const [error, setError] = useState("");
+
+  async function load() {
+    if (!id) return;
+    try {
+      const data = await api<ConversationView>(`/api/conversations/${id}`);
+      setConversation(data);
+      await api(`/api/conversations/${id}/read`, { method: "POST" });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Conversation unavailable.");
+    }
+  }
+
+  useEffect(() => {
+    const start = window.setTimeout(() => {
+      void load();
+    }, 0);
+    const timer = setInterval(load, 4000);
+    return () => {
+      window.clearTimeout(start);
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const data = await api<ConversationView>(`/api/conversations/${id}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      });
+      setConversation(data);
+      setBody("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not send.");
+    }
+  }
+
+  async function simulateReply() {
+    try {
+      const data = await api<ConversationView>(`/api/conversations/${id}/simulate-reply`, { method: "POST" });
+      setConversation(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not simulate a reply.");
+    }
+  }
+
+  if (!conversation) {
+    return (
+      <main className="px-6 py-10">
+        <p className="muted">{error || "Loading conversation…"}</p>
+      </main>
+    );
+  }
+
+  const incomingRequest =
+    conversation.status === "request" && conversation.messages.some((message) => !message.mine);
+
+  return (
+    <main className="flex min-h-[80dvh] flex-col px-5 py-5">
+      <div>
+        {conversation.otherUser.fictional ? (
+          <p className="badge mb-3 bg-white/6 text-[var(--muted)]">Fictional preview profile</p>
+        ) : null}
+        <h1 className="display text-3xl">
+          {conversation.otherUser.displayName}, {conversation.otherUser.age}
+        </h1>
+        <div className="mt-2">
+          <ActivityBadge label={conversation.otherUser.activityLabel} onlineNow={conversation.otherUser.onlineNow} />
+        </div>
+        <p className="mt-2 text-sm text-[var(--green)]">{remaining(conversation.expiresAt, conversation.serverNow)}</p>
+        <p className="muted mt-1 text-xs">Messages disappear from RUUP? at 7 a.m. They can still be screenshotted.</p>
+      </div>
+      <div className="mt-5 flex-1 space-y-3">
+        {conversation.messages.map((message) => (
+          <div key={message.id} className={`max-w-[80%] rounded-3xl px-4 py-3 ${message.mine ? "ml-auto bg-[var(--green)] text-[#101110]" : "bg-white/8"}`}>
+            <p>{message.body}</p>
+            {message.mine ? <p className="mt-1 text-[10px] uppercase opacity-70">{message.delivery}</p> : null}
+          </div>
+        ))}
+      </div>
+      {conversation.restriction ? <p className="muted mt-4 text-sm">{conversation.restriction}</p> : null}
+      {error ? <p className="mt-2 text-sm text-[var(--danger)]">{error}</p> : null}
+      {conversation.status === "request" && conversation.initiatorId === conversation.messages[0]?.senderId ? (
+        <button className="btn btn-ghost mt-4 w-full" type="button" onClick={simulateReply}>
+          Simulate reply
+        </button>
+      ) : null}
+      {incomingRequest ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <button
+            className="btn btn-ghost"
+            type="button"
+            onClick={async () => {
+              await api(`/api/conversations/${conversation.id}/dismiss`, { method: "POST" });
+              router.push("/app/messages/");
+            }}
+          >
+            Dismiss
+          </button>
+          <button
+            className="btn btn-ghost"
+            type="button"
+            onClick={() => router.push(`/app/safety/?userId=${conversation.otherUser.id}`)}
+          >
+            Report
+          </button>
+          <button
+            className="btn btn-danger"
+            type="button"
+            onClick={async () => {
+              await api("/api/block", { method: "POST", body: JSON.stringify({ userId: conversation.otherUser.id }) });
+              router.push("/app/messages/");
+            }}
+          >
+            Block
+          </button>
+        </div>
+      ) : null}
+      {conversation.canSend ? (
+        <form className="mt-4 flex gap-2" onSubmit={send}>
+          <input className="field" value={body} onChange={(event) => setBody(event.target.value)} placeholder="Message" />
+          <button className="btn btn-green" type="submit">
+            {conversation.status === "request" ? "Reply" : "Send"}
+          </button>
+        </form>
+      ) : null}
+    </main>
+  );
+}
+
+export default function ThreadPage() {
+  return (
+    <Suspense fallback={<main className="px-6 py-10 muted">Loading conversation…</main>}>
+      <ThreadView />
+    </Suspense>
+  );
+}
