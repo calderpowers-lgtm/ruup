@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TonightVibePicker } from "@/components/TonightVibePicker";
-import { api, ApiError } from "@/lib/client";
+import { api, ApiError, browserTimeZoneAbbrev } from "@/lib/client";
 import { enableNotifications, scheduleTenPmPing } from "@/lib/notifications";
 import type { MeResponse, NightSession, TonightVibe } from "@/lib/types";
 
@@ -21,6 +21,7 @@ export function ClosedScreen({ night }: { night: NightSession }) {
   const [note, setNote] = useState("");
   const [tip, setTip] = useState("");
   const [error, setError] = useState("");
+  const [zoneLabel, setZoneLabel] = useState("");
 
   useEffect(() => {
     const started = Date.now();
@@ -29,6 +30,11 @@ export function ClosedScreen({ night }: { night: NightSession }) {
     }, 250);
     return () => clearInterval(timer);
   }, [night.msUntilOpen]);
+
+  useEffect(() => {
+    const start = window.setTimeout(() => setZoneLabel(browserTimeZoneAbbrev()), 0);
+    return () => window.clearTimeout(start);
+  }, []);
 
   useEffect(() => {
     api<MeResponse>("/api/me")
@@ -101,23 +107,24 @@ export function ClosedScreen({ night }: { night: NightSession }) {
   const count = me?.goingOutCount ?? 41;
 
   return (
-    <section className="fade-up px-6 py-6">
+    <section className="fade-up px-6 pt-3 pb-4">
       <p className="muted">Your night isn’t over.</p>
-      <p className="badge mt-4 w-fit bg-white/6 text-[var(--muted)]">Closed until night</p>
-      <h1 className="display mt-4 text-5xl leading-none tracking-tight">Doors open at 10.</h1>
-      <p className="mt-4 text-lg leading-7 text-[var(--green)]">
+      <p className="badge mt-3 w-fit bg-white/6 text-[var(--muted)]">Closed until night</p>
+      <h1 className="display mt-2 text-3xl leading-none tracking-tight">Doors open at 10.</h1>
+      <p className="mt-2 text-sm leading-5 text-[var(--green)]">
         {count} verified people nearby are in for tonight
       </p>
-      <div className="card mt-5 p-4">
+      <div className="card mt-3 p-3">
         <p className="muted text-sm">Opens in</p>
-        <p className="display mt-2 text-4xl tracking-wide text-[var(--green)]">{formatCountdown(remaining)}</p>
-        <p className="muted mt-2 text-sm">Local time · {night.timeZone}</p>
+        <p className="display mt-1 text-3xl tracking-wide text-[var(--green)]">{formatCountdown(remaining)}</p>
+        <p className="muted mt-1 text-sm">{zoneLabel ? `Local time · ${zoneLabel}` : "Local time"}</p>
       </div>
-      <button className={`btn mt-5 w-full ${goingOut ? "btn-ghost" : "btn-green"}`} type="button" onClick={() => toggleRsvp()}>
+      <button className={`btn btn-compact mt-3 w-full ${goingOut ? "btn-ghost" : "btn-green"}`} type="button" onClick={() => toggleRsvp()}>
         {goingOut ? "You're out tonight" : "I'm out tonight"}
       </button>
-      <div className="mt-4">
+      <div className="mt-2">
         <TonightVibePicker
+          compact
           vibe={vibe}
           note={note}
           onVibeChange={(next) => {
@@ -129,7 +136,7 @@ export function ClosedScreen({ night }: { night: NightSession }) {
           }}
         />
       </div>
-      <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] px-4 py-3 text-sm">
+      <label className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] px-4 py-2.5 text-sm">
         <span>Ping me at 10 p.m.</span>
         <input type="checkbox" checked={Boolean(me?.pingAtTen)} onChange={() => togglePing()} />
       </label>

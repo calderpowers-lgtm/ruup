@@ -1,12 +1,16 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ClosedScreen } from "@/components/ClosedScreen";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { withBasePath } from "@/lib/base-path";
 import { api, ApiError } from "@/lib/client";
-import type { PublicProfile } from "@/lib/types";
+import { introStarters } from "@/lib/starters";
+import { TONIGHT_VIBES, type PublicProfile } from "@/lib/types";
 import { useMe } from "../layout";
+
+const FILTERS = ["All", ...TONIGHT_VIBES] as const;
+type VibeFilter = (typeof FILTERS)[number];
 
 function compactActivity(person: PublicProfile) {
   if (person.onlineNow) return "Online now";
@@ -25,10 +29,25 @@ export default function NearbyPage() {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [undoOpen, setUndoOpen] = useState(false);
   const [sending, setSending] = useState(false);
-  const startX = useRef<number | null>(null);
-  const startY = useRef<number | null>(null);
+  const [vibeFilter, setVibeFilter] = useState<VibeFilter>("All");
+  const [shift, setShift] = useState({ x: 0, y: 0 });
+  const [animating, setAnimating] = useState(false);
   const undoTimer = useRef<number | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
+  const gesture = useRef({
+    active: false,
+    startX: 0,
+    startY: 0,
+    dx: 0,
+    dy: 0,
+    axis: "" as "" | "x" | "y",
+  });
+  const passing = useRef(false);
+
+  const visiblePeople = useMemo(() => {
+    if (vibeFilter === "All") return people;
+    return people.filter((person) => person.tonightVibe === vibeFilter);
+  }, [people, vibeFilter]);
 
   async function load() {
     if (!me || me.night.phase !== "open" || !me.onDanceFloor) return;
@@ -38,6 +57,9 @@ export default function NearbyPage() {
       setEmptyReason(data.emptyReason);
       setPhotoIndex(0);
       setSheetOpen(false);
+      setShift({ x: 0, y: 0 });
+      setAnimating(false);
+      passing.current = false;
       setError("");
     } catch (err) {
       setPeople([]);
@@ -64,12 +86,22 @@ export default function NearbyPage() {
   }
 
   async function pass(userId: string) {
+    if (passing.current) return;
+    passing.current = true;
     await api("/api/passes", { method: "POST", body: JSON.stringify({ userId }) });
     setIntro("");
     setPromptReply("");
     setComposerOpen(false);
     await load();
     showUndoToast();
+  }
+
+  function flyOffAndPass(userId: string) {
+    setAnimating(true);
+    setShift({ x: -460, y: shift.y });
+    window.setTimeout(() => {
+      void pass(userId);
+    }, 220);
   }
 
   async function undo() {
@@ -100,15 +132,24 @@ export default function NearbyPage() {
   }
 
   if (!me) return <main className="px-6 py-10 muted">Loading…</main>;
-  if (me.night.phase === "closed") return <ClosedScreen night={me.night} />;
+  if (me.night.phase === "closed") {
+    return (
+      <main className="min-h-0 flex-1 overflow-y-auto pb-8">
+        <ClosedScreen night={me.night} />
+      </main>
+    );
+  }
 
-  const current = people[0];
+  const current = visiblePeople[0];
   const needsPrompt = Boolean(current?.requirePromptReply && (current.prompts?.length ?? 0) > 0);
   const photos = current?.photos.filter(Boolean) ?? [];
   const activePhoto = photos[photoIndex] ?? photos[0];
+  const starters = current ? introStarters(current.tonightVibe, current.neighborhood) : [];
+  const passStrength = Math.min(1, Math.max(0, -shift.x / 90));
+  const rotation = Math.max(-10, Math.min(0, shift.x / 18));
 
   return (
-    <main className="relative flex min-h-0 flex-1 flex-col">
+    <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {!me.onDanceFloor ? (
         <div className="card mx-4 mt-4 p-5">
           <p>Join the dance floor on Home to see who is nearby tonight.</p>
@@ -116,7 +157,28 @@ export default function NearbyPage() {
       ) : null}
 
       {me.onDanceFloor ? (
-        <p className="px-4 pb-2 text-xs text-[var(--green)]">{me.nearbyOnline ?? 0} online nearby</p>
+        <div className="shrink-0 px-3 pb-1.5">
+          <p className="text-[11px] text-[var(--green)]">{me.nearbyOnline ?? 0} online nearby</p>
+          <div className="no-scrollbar filter-scroll mt-1 flex gap-1 overflow-x-auto pr-6">
+            {FILTERS.map((item) => {
+              const on = vibeFilter === item;
+              return (
+                <button
+                  key={item}
+                  className={`badge shrink-0 px-2 py-1 text-[10px] ${on ? "bg-[var(--green)] text-[#101110]" : "bg-white/6 text-[var(--muted)]"}`}
+                  type="button"
+                  onClick={() => {
+                    setVibeFilter(item);
+                    setPhotoIndex(0);
+                    setShift({ x: 0, y: 0 });
+                  }}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : null}
 
       {error && !composerOpen ? (
@@ -147,31 +209,73 @@ export default function NearbyPage() {
         </div>
       ) : null}
 
+      {me.onDanceFloor && people.length > 0 && !current ? (
+        <div className="card mx-4 mt-4 p-5">
+          <p className="font-bold">No one with that vibe right now</p>
+          <button className="btn btn-green mt-4 w-full" type="button" onClick={() => setVibeFilter("All")}>
+            Show all vibes
+          </button>
+        </div>
+      ) : null}
+
       {current ? (
         <article
           ref={cardRef}
           className="relative min-h-0 flex-1 overflow-hidden bg-[#171917]"
-          style={{ touchAction: "pan-y" }}
+          style={{
+            touchAction: "none",
+            transform: `translate3d(${shift.x}px, ${shift.y}px, 0) rotate(${rotation}deg)`,
+            transition: animating ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none",
+          }}
           onPointerDown={(event) => {
-            startX.current = event.clientX;
-            startY.current = event.clientY;
+            if ((event.target as HTMLElement).closest("button")) return;
+            gesture.current = {
+              active: true,
+              startX: event.clientX,
+              startY: event.clientY,
+              dx: 0,
+              dy: 0,
+              axis: "",
+            };
+            setAnimating(false);
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!gesture.current.active) return;
+            const dx = event.clientX - gesture.current.startX;
+            const dy = event.clientY - gesture.current.startY;
+            gesture.current.dx = dx;
+            gesture.current.dy = dy;
+            if (!gesture.current.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+              gesture.current.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+            }
+            if (gesture.current.axis === "x") setShift({ x: Math.min(24, dx), y: 0 });
+            if (gesture.current.axis === "y" && dy < 0) setShift({ x: 0, y: Math.max(-72, dy) });
           }}
           onPointerUp={(event) => {
-            if (startX.current == null) return;
+            if (!gesture.current.active) return;
+            const { dx, dy, axis } = gesture.current;
+            gesture.current.active = false;
             if ((event.target as HTMLElement).closest("button")) {
-              startX.current = null;
-              startY.current = null;
+              setAnimating(true);
+              setShift({ x: 0, y: 0 });
               return;
             }
-            const delta = event.clientX - startX.current;
-            const deltaY = Math.abs(event.clientY - (startY.current ?? event.clientY));
-            startX.current = null;
-            startY.current = null;
-            if (delta < -70) {
-              pass(current.id).catch(() => undefined);
+            if (axis === "x" && dx <= -90) {
+              flyOffAndPass(current.id);
               return;
             }
-            if (Math.abs(delta) > 12 || deltaY > 12) return;
+            if (axis === "y" && dy <= -60) {
+              setAnimating(true);
+              setShift({ x: 0, y: 0 });
+              setSheetOpen(true);
+              return;
+            }
+            if (axis) {
+              setAnimating(true);
+              setShift({ x: 0, y: 0 });
+              return;
+            }
             const bounds = cardRef.current?.getBoundingClientRect();
             if (!bounds) return;
             const ratio = (event.clientX - bounds.left) / bounds.width;
@@ -179,14 +283,21 @@ export default function NearbyPage() {
             else if (ratio >= 0.65) cyclePhoto(1, photos);
           }}
           onPointerCancel={() => {
-            startX.current = null;
-            startY.current = null;
+            gesture.current.active = false;
+            setAnimating(true);
+            setShift({ x: 0, y: 0 });
           }}
         >
           {activePhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={activePhoto} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+            <img src={activePhoto} alt="" className="absolute inset-0 h-full w-full object-cover object-top" draggable={false} />
           ) : null}
+          <div
+            className="pointer-events-none absolute top-16 left-4 z-20 rounded-xl border-2 border-white px-3 py-1 text-lg font-black tracking-wide text-white"
+            style={{ opacity: passStrength }}
+          >
+            PASS
+          </div>
           <div className="absolute inset-x-3 top-2 z-10 flex gap-1">
             {photos.map((photo, index) => (
               <span
@@ -195,20 +306,20 @@ export default function NearbyPage() {
               />
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/78 to-transparent px-4 pt-24 pb-4">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/78 to-transparent px-4 pt-20 pb-3">
             <div className="pointer-events-auto">
               <div className="flex items-center gap-2">
-                <p className="display text-[1.85rem] leading-none">
+                <p className="display text-[1.7rem] leading-none">
                   {current.displayName}, {current.age}
                 </p>
                 <VerifiedBadge verified={current.verified} compact />
               </div>
               {current.tonightVibe ? (
-                <p className="mt-2 inline-flex rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold text-white">
+                <p className="mt-1.5 inline-flex rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold text-white">
                   {current.tonightVibe}
                 </p>
               ) : null}
-              <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-white/86">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm text-white/86">
                 {current.neighborhood ? <span>{current.neighborhood}</span> : null}
                 {current.neighborhood ? <span>·</span> : null}
                 <span>{current.distanceLabel}</span>
@@ -221,26 +332,22 @@ export default function NearbyPage() {
                   {compactActivity(current)}
                 </span>
               </p>
-              <button
-                className="mt-2 block w-full text-left"
-                type="button"
-                onClick={() => setSheetOpen(true)}
-              >
+              <button className="mt-1.5 block w-full text-left" type="button" onClick={() => setSheetOpen(true)}>
                 <span className="line-clamp-1 text-sm text-white/82">{current.bio || "On the dance floor tonight."}</span>
               </button>
               <button
-                className="mt-2 rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold"
+                className="mt-1.5 rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold"
                 type="button"
                 onClick={() => setSheetOpen(true)}
               >
                 Prompts
               </button>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <button className="btn btn-ghost min-h-12 bg-black/35" type="button" onClick={() => pass(current.id)}>
+              <div className="mt-2.5 grid grid-cols-2 gap-3">
+                <button className="btn btn-ghost min-h-11 bg-black/35" type="button" onClick={() => pass(current.id)}>
                   Pass
                 </button>
                 <button
-                  className="btn btn-green min-h-12"
+                  className="btn btn-green min-h-11"
                   type="button"
                   onClick={() => {
                     setComposerOpen(true);
@@ -256,7 +363,7 @@ export default function NearbyPage() {
       ) : null}
 
       {undoOpen ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-24 z-30 flex justify-center px-4">
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-4">
           <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-[#1e211e] px-4 py-2 shadow-lg">
             <p className="text-sm">Passed</p>
             <button className="text-sm font-bold text-[var(--green)]" type="button" onClick={() => undo()}>
@@ -341,8 +448,20 @@ export default function NearbyPage() {
                 ))}
               </div>
             ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {starters.map((starter) => (
+                <button
+                  key={starter}
+                  className="rounded-full bg-white/8 px-3 py-1.5 text-left text-xs text-white/86"
+                  type="button"
+                  onClick={() => setIntro(starter)}
+                >
+                  {starter}
+                </button>
+              ))}
+            </div>
             <textarea
-              className="field mt-4 min-h-24"
+              className="field mt-3 min-h-24"
               maxLength={280}
               placeholder={needsPrompt ? "Write your reply." : "One text intro. They'll see it in Requests."}
               value={intro}

@@ -127,6 +127,15 @@ export interface ConversationRecord {
   keepRequestedBy?: string[];
 }
 
+export type SpotInviteStatus = "pending" | "in" | "another";
+
+export interface SpotInvite {
+  name: string;
+  neighborhood: string;
+  when: string;
+  status: SpotInviteStatus;
+}
+
 export interface MessageRecord {
   id: string;
   conversationId: string;
@@ -135,6 +144,8 @@ export interface MessageRecord {
   createdAt: string;
   deliveredAt: string | null;
   readAt: string | null;
+  kind?: "text" | "spot";
+  spot?: SpotInvite;
 }
 
 export interface BlockRecord {
@@ -244,6 +255,8 @@ export interface ConversationView {
     createdAt: string;
     delivery: DeliveryState;
     mine: boolean;
+    kind?: "text" | "spot";
+    spot?: SpotInvite;
   }>;
 }
 

@@ -21,19 +21,19 @@ export default function NightHomePage() {
   const current = me;
   if (current.night.phase === "closed") {
     return (
-      <main>
+      <main className="min-h-0 flex-1 overflow-y-auto pb-4">
         <ClosedScreen night={current.night} />
-        <div className="space-y-3 px-6">
-          <Link href="/onboarding" className="btn btn-ghost w-full">
+        <div className="space-y-2 px-6 pb-3">
+          <Link href="/onboarding" className="btn btn-ghost btn-compact w-full">
             Edit profile
           </Link>
-          <Link href="/onboarding/verify" className="btn btn-ghost w-full">
+          <Link href="/onboarding/verify" className="btn btn-ghost btn-compact w-full">
             Verification
           </Link>
-          <Link href="/onboarding/standards" className="btn btn-ghost w-full">
+          <Link href="/onboarding/standards" className="btn btn-ghost btn-compact w-full">
             Set your standards
           </Link>
-          <Link href="/app/settings" className="btn btn-ghost w-full">
+          <Link href="/app/settings" className="btn btn-ghost btn-compact w-full">
             Account and safety
           </Link>
         </div>

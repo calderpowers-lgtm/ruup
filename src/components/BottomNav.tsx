@@ -13,7 +13,7 @@ const items = [
 export function BottomNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname();
   return (
-    <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-[var(--line)] bg-[#101110]/94 px-3 py-3 backdrop-blur">
+    <nav className="z-40 w-full shrink-0 border-t border-[var(--line)] bg-[#101110]/94 px-3 py-3 backdrop-blur">
       <div className="grid grid-cols-4 gap-1">
         {items.map((item) => {
           const path = pathname.endsWith("/") && pathname !== "/" ? pathname.slice(0, -1) : pathname;

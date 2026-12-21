@@ -30,7 +30,13 @@ export default function InboxPage() {
   }, [me]);
 
   if (!me) return <main className="px-6 py-10 muted">Loading…</main>;
-  if (me.night.phase === "closed") return <ClosedScreen night={me.night} />;
+  if (me.night.phase === "closed") {
+    return (
+      <main className="min-h-0 flex-1 overflow-y-auto pb-8">
+        <ClosedScreen night={me.night} />
+      </main>
+    );
+  }
 
   const items = tab === "requests" ? requests : conversations;
 

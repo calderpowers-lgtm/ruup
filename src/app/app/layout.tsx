@@ -54,7 +54,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <MeContext.Provider value={{ me, refresh }}>
-      <div className="phone-shell flex min-h-dvh flex-col">
+      <div className="phone-shell flex h-dvh flex-col overflow-hidden">
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
           <Wordmark size="sm" />
           <div className="flex items-center gap-2">
@@ -68,7 +68,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {me?.onDanceFloor ? <LeaveDanceFloor pill onLeft={refresh} /> : null}
           </div>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col pb-[4.75rem]">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
         <BottomNav unread={me?.unreadCount ?? 0} />
         <PreviewControls trigger={false} open={previewOpen} onOpenChange={setPreviewOpen} />
       </div>

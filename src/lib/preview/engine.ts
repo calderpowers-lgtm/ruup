@@ -19,6 +19,7 @@ import type {
   ProfilePrompt,
   ProfileRecord,
   PublicProfile,
+  SpotInvite,
   TonightVibe,
   UserRecord,
 } from "../types";
@@ -75,6 +76,22 @@ function demoReply(otherId: string, priorCount: number) {
     "Send the spot. I'll head that way.",
   ];
   return followUps[priorCount % followUps.length];
+}
+
+function spotBody(spot: Pick<SpotInvite, "name" | "neighborhood" | "when">) {
+  return `${spot.name} · ${spot.neighborhood} · ${spot.when}`;
+}
+
+function readSpot(body: Record<string, unknown>, fallbackNeighborhood: string): SpotInvite | null {
+  const raw = body.spot;
+  if (!raw || typeof raw !== "object") return null;
+  const spot = raw as Record<string, unknown>;
+  const name = String(spot.name ?? "").trim();
+  const neighborhood = String(spot.neighborhood ?? fallbackNeighborhood).trim() || "nearby";
+  const when = String(spot.when ?? "").trim();
+  if (!name || name.length > 48) return null;
+  if (!when || when.length > 24) return null;
+  return { name, neighborhood: neighborhood.slice(0, 40), when, status: "pending" };
 }
 
 function browserTimeZone(): string {
@@ -393,6 +410,8 @@ function conversationView(state: PreviewState, user: UserRecord, conversationId:
       createdAt: message.createdAt,
       delivery: message.readAt ? "read" : message.deliveredAt ? "delivered" : "sent",
       mine: message.senderId === user.id,
+      kind: message.kind === "spot" ? "spot" : "text",
+      spot: message.spot,
     })),
   };
 }
@@ -1003,14 +1022,63 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
     }
     if (action === "messages" && method === "POST") {
       const body = await json();
-      const text = String(body.body ?? "").trim();
-      if (!text) throw new ApiError(400, "EMPTY_MESSAGE", "Write a message.");
-      if (text.length > MESSAGE_MAX) throw new ApiError(400, "MESSAGE_TOO_LONG", "Keep messages under 1000 characters.");
       const conversation = state.conversations.find((item) => item.id === conversationId);
       if (!conversation) throw new ApiError(404, "NOT_FOUND", "Conversation not found.");
       if (conversation.status === "request" && conversation.initiatorId === user.id) {
         throw new ApiError(403, "INTRO_LIMIT", "You can send only one intro until they reply.");
       }
+      const otherId = conversation.userA === user.id ? conversation.userB : conversation.userA;
+      const other = state.profiles.find((item) => item.userId === otherId);
+      const spot = readSpot(body, other?.neighborhood || requireProfile(state, user.id).neighborhood || "nearby");
+      const spotReply = body.spotReply && typeof body.spotReply === "object" ? (body.spotReply as Record<string, unknown>) : null;
+      if (spotReply) {
+        const messageId = String(spotReply.messageId ?? "");
+        const response = String(spotReply.response ?? "");
+        const invite = state.messages.find((message) => message.id === messageId && message.conversationId === conversationId);
+        if (!invite?.spot || invite.senderId === user.id) {
+          throw new ApiError(400, "SPOT_REPLY", "That spot invite is unavailable.");
+        }
+        if (response !== "in" && response !== "another") {
+          throw new ApiError(400, "SPOT_REPLY", "Choose I'm in or Pick another.");
+        }
+        invite.spot.status = response;
+        if (conversation.status === "request") conversation.status = "active";
+        state.messages.push({
+          id: newId(),
+          conversationId,
+          senderId: user.id,
+          body: response === "in" ? "I'm in." : "Let's pick another spot.",
+          createdAt: now.toISOString(),
+          deliveredAt: null,
+          readAt: null,
+          kind: "text",
+        });
+        conversation.lastMessageAt = now.toISOString();
+        persist(state);
+        return conversationView(state, user, conversationId, now) as T;
+      }
+      if (spot) {
+        if (conversation.status !== "active") {
+          throw new ApiError(403, "SPOT_LOCKED", "Pick a spot after the chat is open.");
+        }
+        state.messages.push({
+          id: newId(),
+          conversationId,
+          senderId: user.id,
+          body: spotBody(spot),
+          createdAt: now.toISOString(),
+          deliveredAt: null,
+          readAt: null,
+          kind: "spot",
+          spot,
+        });
+        conversation.lastMessageAt = now.toISOString();
+        persist(state);
+        return conversationView(state, user, conversationId, now) as T;
+      }
+      const text = String(body.body ?? "").trim();
+      if (!text) throw new ApiError(400, "EMPTY_MESSAGE", "Write a message.");
+      if (text.length > MESSAGE_MAX) throw new ApiError(400, "MESSAGE_TOO_LONG", "Keep messages under 1000 characters.");
       if (conversation.status === "request") conversation.status = "active";
       state.messages.push({
         id: newId(),
@@ -1020,6 +1088,7 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
         createdAt: now.toISOString(),
         deliveredAt: null,
         readAt: null,
+        kind: "text",
       });
       conversation.lastMessageAt = now.toISOString();
       persist(state);
@@ -1029,16 +1098,24 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       const conversation = state.conversations.find((item) => item.id === conversationId);
       if (!conversation) throw new ApiError(404, "NOT_FOUND", "Conversation not found.");
       const otherId = conversation.userA === user.id ? conversation.userB : conversation.userA;
-      const priorCount = state.messages.filter((message) => message.conversationId === conversationId).length;
+      const thread = state.messages.filter((message) => message.conversationId === conversationId);
+      const last = thread[thread.length - 1];
+      const priorCount = thread.length;
       conversation.status = "active";
+      let reply = demoReply(otherId, priorCount);
+      if (last?.kind === "spot" && last.spot && last.senderId === user.id) {
+        last.spot.status = "in";
+        reply = `I'm in. ${last.spot.name} works.`;
+      }
       state.messages.push({
         id: newId(),
         conversationId,
         senderId: otherId,
-        body: demoReply(otherId, priorCount),
+        body: reply,
         createdAt: now.toISOString(),
         deliveredAt: now.toISOString(),
         readAt: null,
+        kind: "text",
       });
       conversation.lastMessageAt = now.toISOString();
       persist(state);

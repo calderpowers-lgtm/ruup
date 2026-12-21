@@ -12,9 +12,9 @@ import type {
   UserRecord,
 } from "../types";
 
-export const PREVIEW_STORE_KEY = "ruup.preview.v5";
-export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v4", "ruup.preview.v3", "ruup.preview.v2", "ruup.preview.v1"];
-export const CATALOG_VERSION = 5;
+export const PREVIEW_STORE_KEY = "ruup.preview.v6";
+export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v5", "ruup.preview.v4", "ruup.preview.v3", "ruup.preview.v2", "ruup.preview.v1"];
+export const CATALOG_VERSION = 6;
 export const DEMO_GUEST_ID = "preview-guest";
 
 export interface PreviewClock {
@@ -159,6 +159,18 @@ function withPreviewDefaults(state: PreviewState): PreviewState {
       ...conversation,
       keptPastMorning: Boolean(conversation.keptPastMorning),
       keepRequestedBy: conversation.keepRequestedBy ?? [],
+    })),
+    messages: state.messages.map((message) => ({
+      ...message,
+      kind: message.kind === "spot" ? "spot" : "text",
+      spot: message.spot
+        ? {
+            name: message.spot.name,
+            neighborhood: message.spot.neighborhood,
+            when: message.spot.when,
+            status: message.spot.status === "in" || message.spot.status === "another" ? message.spot.status : "pending",
+          }
+        : undefined,
     })),
   };
 }
