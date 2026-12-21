@@ -12,9 +12,9 @@ import type {
   UserRecord,
 } from "../types";
 
-export const PREVIEW_STORE_KEY = "ruup.preview.v4";
-export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v3", "ruup.preview.v2", "ruup.preview.v1"];
-export const CATALOG_VERSION = 4;
+export const PREVIEW_STORE_KEY = "ruup.preview.v5";
+export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v4", "ruup.preview.v3", "ruup.preview.v2", "ruup.preview.v1"];
+export const CATALOG_VERSION = 5;
 export const DEMO_GUEST_ID = "preview-guest";
 
 export interface PreviewClock {
@@ -80,6 +80,11 @@ function demoProfile(person: (typeof DEMO_PEOPLE)[number], index: number): {
       profileComplete: true,
       maxIncomingRequestsPerHour: null,
       requirePromptReply: false,
+      tonightVibe: person.tonightVibe,
+      tonightNote: person.tonightNote,
+      neighborhood: person.neighborhood,
+      goingOutTonight: true,
+      pingAtTen: false,
     },
   };
 }
@@ -144,6 +149,11 @@ function withPreviewDefaults(state: PreviewState): PreviewState {
       ...profile,
       maxIncomingRequestsPerHour: profile.maxIncomingRequestsPerHour ?? null,
       requirePromptReply: Boolean(profile.requirePromptReply),
+      tonightVibe: profile.tonightVibe ?? null,
+      tonightNote: profile.tonightNote ?? "",
+      neighborhood: profile.neighborhood ?? "",
+      goingOutTonight: Boolean(profile.goingOutTonight),
+      pingAtTen: Boolean(profile.pingAtTen),
     })),
     conversations: state.conversations.map((conversation) => ({
       ...conversation,
@@ -256,6 +266,11 @@ function ensureDemoGuest(state: PreviewState, now: Date, timeZone: string) {
       profileComplete: true,
       maxIncomingRequestsPerHour: null,
       requirePromptReply: false,
+      tonightVibe: "Still out",
+      tonightNote: "One drink, then see who is still interesting.",
+      neighborhood: "Lower East Side",
+      goingOutTonight: false,
+      pingAtTen: false,
     };
     state.profiles.push(profile);
   } else {
@@ -276,6 +291,11 @@ function ensureDemoGuest(state: PreviewState, now: Date, timeZone: string) {
     }
     if (profile.maxIncomingRequestsPerHour === undefined) profile.maxIncomingRequestsPerHour = null;
     if (profile.requirePromptReply == null) profile.requirePromptReply = false;
+    if (!profile.neighborhood) profile.neighborhood = "Lower East Side";
+    if (!profile.tonightVibe) profile.tonightVibe = "Still out";
+    if (profile.tonightNote == null) profile.tonightNote = "";
+    if (profile.goingOutTonight == null) profile.goingOutTonight = false;
+    if (profile.pingAtTen == null) profile.pingAtTen = false;
   }
   return profile;
 }

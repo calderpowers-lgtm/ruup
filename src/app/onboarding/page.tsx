@@ -62,6 +62,7 @@ export default function OnboardingPage() {
         body: JSON.stringify({
           displayName,
           bio: form.get("bio"),
+          neighborhood: form.get("neighborhood"),
           gender: form.get("gender"),
           transgenderIdentity: transIdentity,
           transFilterConsent: consent,
@@ -141,6 +142,7 @@ export default function OnboardingPage() {
       </div>
       <form className="mt-8 space-y-4" onSubmit={onSubmit}>
         <input className="field" name="displayName" placeholder="Display name" defaultValue={me.displayName} required />
+        <input className="field" name="neighborhood" placeholder="Approximate neighborhood" defaultValue={me.neighborhood ?? ""} maxLength={40} />
         <textarea className="field min-h-24" name="bio" placeholder="Short bio" defaultValue={me.bio} maxLength={180} />
         <select className="field" name="gender" defaultValue={me.gender}>
           {GENDERS.map((gender) => (

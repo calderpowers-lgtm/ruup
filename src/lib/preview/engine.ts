@@ -19,8 +19,10 @@ import type {
   ProfilePrompt,
   ProfileRecord,
   PublicProfile,
+  TonightVibe,
   UserRecord,
 } from "../types";
+import { TONIGHT_VIBES } from "../types";
 import { demoPerson } from "../demo-data";
 import { compressImageFile, starterPortraits } from "./photos";
 import {
@@ -132,7 +134,31 @@ function emptyProfile(userId: string, timeZone: string, now: Date): ProfileRecor
     profileComplete: false,
     maxIncomingRequestsPerHour: null,
     requirePromptReply: false,
+    tonightVibe: null,
+    tonightNote: "",
+    neighborhood: "",
+    goingOutTonight: false,
+    pingAtTen: false,
   };
+}
+
+function normalizeVibe(value: unknown): TonightVibe | null {
+  return TONIGHT_VIBES.includes(value as TonightVibe) ? (value as TonightVibe) : null;
+}
+
+function nearbyOnlineCount(state: PreviewState, userId: string, now: Date) {
+  return state.profiles.filter((profile) => {
+    if (!isDemoId(profile.userId) || profile.userId === userId) return false;
+    return otherActivity(profile, now).onlineNow;
+  }).length;
+}
+
+function goingOutCount(state: PreviewState, userId: string) {
+  const others = state.profiles.filter(
+    (profile) => profile.userId !== userId && profile.verificationStatus === "approved" && profile.goingOutTonight,
+  ).length;
+  const self = state.profiles.find((profile) => profile.userId === userId)?.goingOutTonight ? 1 : 0;
+  return 24 + others + self;
 }
 
 function canJoin(profile: ProfileRecord): boolean {
@@ -155,6 +181,9 @@ function toPublic(profile: ProfileRecord, age: number, extras?: Partial<PublicPr
     verified: profile.verificationStatus === "approved",
     fictional: isDemoId(profile.userId),
     requirePromptReply: Boolean(profile.requirePromptReply),
+    tonightVibe: profile.tonightVibe ?? null,
+    tonightNote: profile.tonightNote ?? "",
+    neighborhood: profile.neighborhood ?? "",
     ...extras,
   };
 }
@@ -292,6 +321,13 @@ function getMe(state: PreviewState, user: UserRecord, now: Date): MeResponse {
     profileComplete: profile.profileComplete,
     maxIncomingRequestsPerHour: profile.maxIncomingRequestsPerHour ?? null,
     requirePromptReply: Boolean(profile.requirePromptReply),
+    tonightVibe: profile.tonightVibe ?? null,
+    tonightNote: profile.tonightNote ?? "",
+    neighborhood: profile.neighborhood ?? "",
+    goingOutTonight: Boolean(profile.goingOutTonight),
+    pingAtTen: Boolean(profile.pingAtTen),
+    nearbyOnline: nearbyOnlineCount(state, user.id, now),
+    goingOutCount: goingOutCount(state, user.id),
     hasLocation: profile.lat != null && profile.lng != null,
     onDanceFloor: Boolean(status?.isUp),
     canJoinDanceFloor: canJoin(profile),
@@ -526,6 +562,18 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
     if (typeof body.transFilterConsent === "boolean") profile.transFilterConsent = body.transFilterConsent;
     if (typeof body.notifyEnabled === "boolean") profile.notifyEnabled = body.notifyEnabled;
     if (typeof body.privatePreviews === "boolean") profile.privatePreviews = body.privatePreviews;
+    if (typeof body.pingAtTen === "boolean") profile.pingAtTen = body.pingAtTen;
+    if (typeof body.neighborhood === "string") {
+      const neighborhood = body.neighborhood.trim();
+      if (neighborhood.length > 40) throw new ApiError(400, "INVALID_NEIGHBORHOOD", "Keep the neighborhood under 40 characters.");
+      profile.neighborhood = neighborhood;
+    }
+    if ("tonightVibe" in body) profile.tonightVibe = normalizeVibe(body.tonightVibe);
+    if (typeof body.tonightNote === "string") {
+      const note = body.tonightNote.trim();
+      if (note.length > 60) throw new ApiError(400, "INVALID_NOTE", "Keep tonight's note under 60 characters.");
+      profile.tonightNote = note;
+    }
     profile.profileComplete = profile.displayName.length >= 2 && profile.photos.length > 0;
     persist(state);
     return getMe(state, user, now) as T;
@@ -654,8 +702,33 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
     return getMe(state, user, now) as T;
   }
 
+  if (url.pathname === "/api/pulse" && method === "GET") {
+    persist(state);
+    return {
+      nearbyOnline: nearbyOnlineCount(state, user.id, now),
+      goingOutCount: goingOutCount(state, user.id),
+      goingOutTonight: Boolean(requireProfile(state, user.id).goingOutTonight),
+    } as T;
+  }
+
+  if (url.pathname === "/api/rsvp" && method === "POST") {
+    const body = await json();
+    const profile = requireProfile(state, user.id);
+    if (typeof body.goingOutTonight === "boolean") profile.goingOutTonight = body.goingOutTonight;
+    if ("tonightVibe" in body) profile.tonightVibe = normalizeVibe(body.tonightVibe);
+    if (typeof body.tonightNote === "string") {
+      const note = body.tonightNote.trim();
+      if (note.length > 60) throw new ApiError(400, "INVALID_NOTE", "Keep tonight's note under 60 characters.");
+      profile.tonightNote = note;
+    }
+    if (typeof body.pingAtTen === "boolean") profile.pingAtTen = body.pingAtTen;
+    persist(state);
+    return getMe(state, user, now) as T;
+  }
+
   if ((url.pathname === "/api/dance/join" || url.pathname === "/api/night/up") && method === "POST") {
-    const body = url.pathname === "/api/night/up" ? await json() : { isUp: true };
+    const body = await json();
+    if (url.pathname === "/api/dance/join") body.isUp = true;
     if (url.pathname === "/api/night/up" && body.isUp === false) {
       return previewRequest<T>("/api/dance/leave", { method: "POST" });
     }
@@ -670,6 +743,13 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       profile.lng = -73.99;
       profile.locationUpdatedAt = now.toISOString();
     }
+    if ("tonightVibe" in body) profile.tonightVibe = normalizeVibe(body.tonightVibe) ?? profile.tonightVibe;
+    if (typeof body.tonightNote === "string") {
+      const note = body.tonightNote.trim();
+      if (note.length > 60) throw new ApiError(400, "INVALID_NOTE", "Keep tonight's note under 60 characters.");
+      profile.tonightNote = note;
+    }
+    profile.goingOutTonight = true;
     const existing = state.nightStatus.find((item) => item.userId === user.id && item.sessionId === sessionId);
     if (existing) {
       existing.isUp = true;

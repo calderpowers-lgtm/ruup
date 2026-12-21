@@ -3,6 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { ActivityBadge } from "@/components/ActivityBadge";
+import { ShareNightSheet } from "@/components/ShareNightSheet";
+import { VibeCheckModal } from "@/components/VibeCheckModal";
 import { api, ApiError } from "@/lib/client";
 import type { ConversationView } from "@/lib/types";
 
@@ -22,6 +24,8 @@ function ThreadView() {
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [typing, setTyping] = useState(false);
+  const [vibeCheckOpen, setVibeCheckOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const replyTimer = useRef<number | null>(null);
   const queuedReply = useRef<string | null>(null);
 
@@ -140,6 +144,16 @@ function ThreadView() {
             Keep past 7 a.m.
           </button>
         ) : null}
+        {conversation.status === "active" ? (
+          <div className="mt-3 flex gap-2">
+            <button className="badge bg-white/6 text-[var(--text)]" type="button" onClick={() => setVibeCheckOpen(true)}>
+              Vibe check
+            </button>
+            <button className="badge bg-white/6 text-[var(--text)]" type="button" onClick={() => setShareOpen(true)}>
+              Share my night
+            </button>
+          </div>
+        ) : null}
       </div>
       <div className="mt-5 flex-1 space-y-3">
         {conversation.messages.map((message) => (
@@ -196,6 +210,20 @@ function ThreadView() {
             Block
           </button>
         </div>
+      ) : null}
+      {vibeCheckOpen ? (
+        <VibeCheckModal
+          name={conversation.otherUser.displayName}
+          verified={conversation.otherUser.verified}
+          onClose={() => setVibeCheckOpen(false)}
+        />
+      ) : null}
+      {shareOpen ? (
+        <ShareNightSheet
+          firstName={conversation.otherUser.displayName}
+          neighborhood={conversation.otherUser.neighborhood}
+          onClose={() => setShareOpen(false)}
+        />
       ) : null}
       {conversation.canSend ? (
         <form className="mt-4 flex gap-2" onSubmit={send}>

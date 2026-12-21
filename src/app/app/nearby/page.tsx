@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ClosedScreen } from "@/components/ClosedScreen";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -22,10 +21,14 @@ export default function NearbyPage() {
   const [intro, setIntro] = useState("");
   const [promptReply, setPromptReply] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [undoOpen, setUndoOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const startX = useRef<number | null>(null);
+  const startY = useRef<number | null>(null);
   const undoTimer = useRef<number | null>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
 
   async function load() {
     if (!me || me.night.phase !== "open" || !me.onDanceFloor) return;
@@ -33,6 +36,8 @@ export default function NearbyPage() {
       const data = await api<{ people: PublicProfile[]; emptyReason: string | null; canUndo: boolean }>("/api/discover");
       setPeople(data.people);
       setEmptyReason(data.emptyReason);
+      setPhotoIndex(0);
+      setSheetOpen(false);
       setError("");
     } catch (err) {
       setPeople([]);
@@ -89,11 +94,18 @@ export default function NearbyPage() {
     }
   }
 
+  function cyclePhoto(direction: -1 | 1, photos: string[]) {
+    if (!photos.length) return;
+    setPhotoIndex((current) => (current + direction + photos.length) % photos.length);
+  }
+
   if (!me) return <main className="px-6 py-10 muted">Loading…</main>;
   if (me.night.phase === "closed") return <ClosedScreen night={me.night} />;
 
   const current = people[0];
   const needsPrompt = Boolean(current?.requirePromptReply && (current.prompts?.length ?? 0) > 0);
+  const photos = current?.photos.filter(Boolean) ?? [];
+  const activePhoto = photos[photoIndex] ?? photos[0];
 
   return (
     <main className="relative flex min-h-0 flex-1 flex-col">
@@ -101,6 +113,10 @@ export default function NearbyPage() {
         <div className="card mx-4 mt-4 p-5">
           <p>Join the dance floor on Home to see who is nearby tonight.</p>
         </div>
+      ) : null}
+
+      {me.onDanceFloor ? (
+        <p className="px-4 pb-2 text-xs text-[var(--green)]">{me.nearbyOnline ?? 0} online nearby</p>
       ) : null}
 
       {error && !composerOpen ? (
@@ -133,31 +149,52 @@ export default function NearbyPage() {
 
       {current ? (
         <article
+          ref={cardRef}
           className="relative min-h-0 flex-1 overflow-hidden bg-[#171917]"
           style={{ touchAction: "pan-y" }}
           onPointerDown={(event) => {
             startX.current = event.clientX;
+            startY.current = event.clientY;
           }}
           onPointerUp={(event) => {
             if (startX.current == null) return;
+            if ((event.target as HTMLElement).closest("button")) {
+              startX.current = null;
+              startY.current = null;
+              return;
+            }
             const delta = event.clientX - startX.current;
+            const deltaY = Math.abs(event.clientY - (startY.current ?? event.clientY));
             startX.current = null;
-            if (delta < -70) pass(current.id).catch(() => undefined);
+            startY.current = null;
+            if (delta < -70) {
+              pass(current.id).catch(() => undefined);
+              return;
+            }
+            if (Math.abs(delta) > 12 || deltaY > 12) return;
+            const bounds = cardRef.current?.getBoundingClientRect();
+            if (!bounds) return;
+            const ratio = (event.clientX - bounds.left) / bounds.width;
+            if (ratio <= 0.35) cyclePhoto(-1, photos);
+            else if (ratio >= 0.65) cyclePhoto(1, photos);
           }}
           onPointerCancel={() => {
             startX.current = null;
+            startY.current = null;
           }}
         >
-          <Link href={`/app/person/?id=${current.id}`} className="absolute inset-0 block">
-            {current.photos[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={current.photos[0]}
-                alt=""
-                className="h-full w-full object-cover object-top"
+          {activePhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={activePhoto} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+          ) : null}
+          <div className="absolute inset-x-3 top-2 z-10 flex gap-1">
+            {photos.map((photo, index) => (
+              <span
+                key={`${photo}-${index}`}
+                className={`h-1 flex-1 rounded-full ${index === photoIndex ? "bg-white" : "bg-white/35"}`}
               />
-            ) : null}
-          </Link>
+            ))}
+          </div>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/78 to-transparent px-4 pt-24 pb-4">
             <div className="pointer-events-auto">
               <div className="flex items-center gap-2">
@@ -166,17 +203,38 @@ export default function NearbyPage() {
                 </p>
                 <VerifiedBadge verified={current.verified} compact />
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/86">
+              {current.tonightVibe ? (
+                <p className="mt-2 inline-flex rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold text-white">
+                  {current.tonightVibe}
+                </p>
+              ) : null}
+              <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-white/86">
+                {current.neighborhood ? <span>{current.neighborhood}</span> : null}
+                {current.neighborhood ? <span>·</span> : null}
                 <span>{current.distanceLabel}</span>
-                <span className={`flex items-center gap-1.5 ${current.onlineNow ? "text-[var(--green)]" : "text-white/70"}`}>
+                <span>·</span>
+                <span className={`inline-flex items-center gap-1.5 ${current.onlineNow ? "text-[var(--green)]" : "text-white/70"}`}>
                   <span
                     className={`inline-block h-1.5 w-1.5 rounded-full ${current.onlineNow ? "bg-[var(--green)]" : "bg-white/50"}`}
                     aria-hidden="true"
                   />
                   {compactActivity(current)}
                 </span>
-              </div>
-              <p className="mt-2 line-clamp-1 text-sm text-white/82">{current.bio || "On the dance floor tonight."}</p>
+              </p>
+              <button
+                className="mt-2 block w-full text-left"
+                type="button"
+                onClick={() => setSheetOpen(true)}
+              >
+                <span className="line-clamp-1 text-sm text-white/82">{current.bio || "On the dance floor tonight."}</span>
+              </button>
+              <button
+                className="mt-2 rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold"
+                type="button"
+                onClick={() => setSheetOpen(true)}
+              >
+                Prompts
+              </button>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <button className="btn btn-ghost min-h-12 bg-black/35" type="button" onClick={() => pass(current.id)}>
                   Pass
@@ -204,6 +262,54 @@ export default function NearbyPage() {
             <button className="text-sm font-bold text-[var(--green)]" type="button" onClick={() => undo()}>
               Undo
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {sheetOpen && current ? (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setSheetOpen(false)}>
+          <div
+            className="max-h-[82dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
+            <div className="flex items-center gap-2">
+              <p className="display text-3xl">
+                {current.displayName}, {current.age}
+              </p>
+              <VerifiedBadge verified={current.verified} compact />
+            </div>
+            {current.tonightVibe ? (
+              <p className="mt-3 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold">{current.tonightVibe}</p>
+            ) : null}
+            {current.tonightNote ? <p className="muted mt-2 text-sm">{current.tonightNote}</p> : null}
+            <p className="mt-3 text-sm">
+              {[current.neighborhood, current.distanceLabel, compactActivity(current)].filter(Boolean).join(" · ")}
+            </p>
+            <p className="mt-4 leading-7">{current.bio || "On the dance floor tonight."}</p>
+            {current.prompts?.length ? (
+              <div className="mt-4 space-y-3">
+                {current.prompts.map((item) => (
+                  <div key={item.prompt} className="card p-4">
+                    <p className="muted text-xs uppercase tracking-wide">{item.prompt}</p>
+                    <p className="mt-2">{item.answer}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <div className="mt-4 flex gap-2 overflow-x-auto">
+              {photos.map((photo, index) => (
+                <button
+                  key={`${photo}-${index}`}
+                  className={`h-20 w-16 shrink-0 overflow-hidden rounded-xl border ${index === photoIndex ? "border-[var(--green)]" : "border-[var(--line)]"}`}
+                  type="button"
+                  onClick={() => setPhotoIndex(index)}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo} alt="" className="h-full w-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}

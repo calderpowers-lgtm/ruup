@@ -4,13 +4,18 @@ import Link from "next/link";
 import { useState } from "react";
 import { ClosedScreen } from "@/components/ClosedScreen";
 import { LeaveDanceFloor } from "@/components/LeaveDanceFloor";
+import { TonightVibePicker } from "@/components/TonightVibePicker";
 import { api, ApiError, browserTimeZone } from "@/lib/client";
+import type { TonightVibe } from "@/lib/types";
 import { useMe } from "./layout";
 
 export default function NightHomePage() {
   const { me, refresh } = useMe();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [vibeOpen, setVibeOpen] = useState(false);
+  const [vibe, setVibe] = useState<TonightVibe | null>(null);
+  const [note, setNote] = useState("");
 
   if (!me) return <main className="px-6 py-10 muted">Loading tonight…</main>;
   const current = me;
@@ -72,12 +77,29 @@ export default function NightHomePage() {
       if (!current.hasLocation) {
         await shareLocation();
       }
-      await api("/api/dance/join", { method: "POST" });
+      await api("/api/dance/join", {
+        method: "POST",
+        body: JSON.stringify({ tonightVibe: vibe ?? current.tonightVibe, tonightNote: note || current.tonightNote }),
+      });
+      setVibeOpen(false);
       await refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not join the dance floor.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveVibe() {
+    try {
+      await api("/api/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ tonightVibe: vibe, tonightNote: note }),
+      });
+      setVibeOpen(false);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save tonight's vibe.");
     }
   }
 
@@ -88,6 +110,18 @@ export default function NightHomePage() {
       <p className="muted mt-4 leading-7">
         Opening the app does not make you visible. Join the dance floor when you are ready.
       </p>
+      <p className="mt-3 text-sm text-[var(--green)]">{current.nearbyOnline ?? 0} online nearby</p>
+      <button
+        className="mt-3 text-left text-sm"
+        type="button"
+        onClick={() => {
+          setVibe(current.tonightVibe ?? null);
+          setNote(current.tonightNote ?? "");
+          setVibeOpen(true);
+        }}
+      >
+        Tonight&apos;s vibe · {current.tonightVibe || "Pick one"}
+      </button>
       <div className="card mt-8 p-5">
         <p className="text-sm muted">Dance floor</p>
         <p className="display mt-2 text-3xl">{current.onDanceFloor ? "You're on the floor" : "You're hidden"}</p>
@@ -109,7 +143,16 @@ export default function NightHomePage() {
             <LeaveDanceFloor onLeft={refresh} />
           </div>
         ) : (
-          <button className="btn btn-green mt-5 w-full" disabled={busy || !current.canJoinDanceFloor} onClick={join} type="button">
+          <button
+            className="btn btn-green mt-5 w-full"
+            disabled={busy || !current.canJoinDanceFloor}
+            onClick={() => {
+              setVibe(current.tonightVibe ?? "Still out");
+              setNote(current.tonightNote ?? "");
+              setVibeOpen(true);
+            }}
+            type="button"
+          >
             {busy ? "Joining…" : "Join the dance floor"}
           </button>
         )}
@@ -126,6 +169,25 @@ export default function NightHomePage() {
         </Link>
       ) : null}
       <p className="muted mt-6 text-sm">Closes at 7:00 a.m. local time. New night. Fresh start.</p>
+      {vibeOpen ? (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setVibeOpen(false)}>
+          <div
+            className="w-full max-w-[430px] rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
+            <TonightVibePicker vibe={vibe} note={note} onVibeChange={setVibe} onNoteChange={setNote} />
+            <button
+              className="btn btn-green mt-4 w-full"
+              type="button"
+              disabled={busy}
+              onClick={() => (current.onDanceFloor ? saveVibe() : join())}
+            >
+              {current.onDanceFloor ? "Save vibe" : busy ? "Joining…" : "Join with this vibe"}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

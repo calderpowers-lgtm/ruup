@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { IncomingRequestsFields } from "@/components/IncomingRequestsFields";
+import { TonightVibePicker } from "@/components/TonightVibePicker";
 import { api, ApiError } from "@/lib/client";
-import { GENDER_LABELS, GENDERS, type Gender, type TransIdentity } from "@/lib/types";
+import { enableNotifications } from "@/lib/notifications";
+import { GENDER_LABELS, GENDERS, NEIGHBORHOODS, type Gender, type TonightVibe, type TransIdentity } from "@/lib/types";
 import { useMe } from "../layout";
 
 export default function SettingsPage() {
@@ -17,6 +19,11 @@ export default function SettingsPage() {
   const [consent, setConsent] = useState(false);
   const [incomingLimit, setIncomingLimit] = useState<number | null>(null);
   const [requirePromptReply, setRequirePromptReply] = useState(false);
+  const [vibe, setVibe] = useState<TonightVibe | null>(null);
+  const [note, setNote] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [notifyOn, setNotifyOn] = useState(false);
+  const [notifyTip, setNotifyTip] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -28,6 +35,10 @@ export default function SettingsPage() {
       setConsent(me.transFilterConsent);
       setIncomingLimit(me.maxIncomingRequestsPerHour ?? null);
       setRequirePromptReply(Boolean(me.requirePromptReply));
+      setVibe(me.tonightVibe ?? null);
+      setNote(me.tonightNote ?? "");
+      setNeighborhood(me.neighborhood ?? "");
+      setNotifyOn(Boolean(me.notifyEnabled));
     }, 0);
     return () => window.clearTimeout(start);
   }, [me]);
@@ -46,8 +57,11 @@ export default function SettingsPage() {
           gender: form.get("gender"),
           transgenderIdentity: transIdentity,
           transFilterConsent: consent,
-          notifyEnabled: form.get("notifyEnabled") === "on",
+          notifyEnabled: notifyOn,
           privatePreviews: form.get("privatePreviews") === "on",
+          neighborhood,
+          tonightVibe: vibe,
+          tonightNote: note,
         }),
       });
       await api("/api/preferences", {
@@ -62,9 +76,6 @@ export default function SettingsPage() {
           requirePromptReply,
         }),
       });
-      if (form.get("notifyEnabled") === "on" && "Notification" in window) {
-        await Notification.requestPermission();
-      }
       await refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save settings.");
@@ -83,6 +94,18 @@ export default function SettingsPage() {
       <form className="mt-6 space-y-4" onSubmit={save}>
         <input className="field" name="displayName" defaultValue={me.displayName} />
         <textarea className="field min-h-24" name="bio" defaultValue={me.bio} maxLength={180} />
+        <label className="block">
+          <span className="muted mb-2 block text-sm">Approximate neighborhood</span>
+          <select className="field" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)}>
+            <option value="">Choose a neighborhood</option>
+            {NEIGHBORHOODS.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </label>
+        <TonightVibePicker vibe={vibe} note={note} onVibeChange={setVibe} onNoteChange={setNote} />
         <select className="field" name="gender" defaultValue={me.gender}>
           {GENDERS.map((gender) => (
             <option key={gender} value={gender}>
@@ -140,9 +163,24 @@ export default function SettingsPage() {
           onPromptReplyChange={setRequirePromptReply}
         />
         <label className="flex items-center gap-3 text-sm">
-          <input name="notifyEnabled" type="checkbox" defaultChecked={me.notifyEnabled} />
-          Optional notifications
+          <input
+            name="notifyEnabled"
+            type="checkbox"
+            checked={notifyOn}
+            onChange={async (event) => {
+              if (!event.target.checked) {
+                setNotifyOn(false);
+                setNotifyTip("");
+                return;
+              }
+              const result = await enableNotifications();
+              setNotifyOn(result.enabled);
+              setNotifyTip(result.enabled ? "" : result.message);
+            }}
+          />
+          Notifications
         </label>
+        {notifyTip ? <p className="muted text-xs leading-5">{notifyTip}</p> : null}
         <label className="flex items-center gap-3 text-sm">
           <input name="privatePreviews" type="checkbox" defaultChecked={me.privatePreviews} />
           Private previews (hide message text)

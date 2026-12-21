@@ -1,5 +1,5 @@
 import { withBasePath } from "./base-path";
-import type { Gender, ProfilePrompt, TransIdentity } from "./types";
+import type { Gender, ProfilePrompt, TonightVibe, TransIdentity } from "./types";
 
 export interface DemoPerson {
   id: string;
@@ -18,6 +18,9 @@ export interface DemoPerson {
   minutesAgo: number;
   activityLabel: string;
   onlineNow: boolean;
+  tonightVibe: TonightVibe;
+  tonightNote: string;
+  neighborhood: string;
 }
 
 function photo(file: string) {
@@ -51,6 +54,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Yes. I'm still out near the river if you want to meet.",
     distanceLabel: "0.3 mi",
+    tonightVibe: "Night walk",
+    tonightNote: "River path if the talk is easy.",
+    neighborhood: "Lower East Side",
     ...activity(0),
   },
   {
@@ -70,6 +76,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "I'm still nearby. Meet me where the music is quieter.",
     distanceLabel: "1.1 mi",
+    tonightVibe: "Grab a drink",
+    tonightNote: "Low lights, one more round.",
+    neighborhood: "West Village",
     ...activity(0),
   },
   {
@@ -89,6 +98,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Still nearby. Tell me where you ended up.",
     distanceLabel: "0.8 mi",
+    tonightVibe: "Still out",
+    tonightNote: "City lights, then somewhere quieter.",
+    neighborhood: "SoHo",
     ...activity(6),
   },
   {
@@ -107,6 +119,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "I'm still around. The late set just ended.",
     distanceLabel: "2.4 mi",
+    tonightVibe: "Late food",
+    tonightNote: "Tacos after the last set.",
+    neighborhood: "East Village",
     ...activity(0),
   },
   {
@@ -126,6 +141,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Yes. I'm a few blocks over if you want to meet.",
     distanceLabel: "1.6 mi",
+    tonightVibe: "Night walk",
+    tonightNote: "Slow night, easy laugh.",
+    neighborhood: "Chelsea",
     ...activity(12),
   },
   {
@@ -144,6 +162,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "I'm still out. One more stop sounds right.",
     distanceLabel: "3.2 mi",
+    tonightVibe: "Still out",
+    tonightNote: "Second stop if the room is good.",
+    neighborhood: "Williamsburg",
     ...activity(0),
   },
   {
@@ -163,6 +184,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Still nearby. I know a place that stays open.",
     distanceLabel: "0.6 mi",
+    tonightVibe: "Grab a drink",
+    tonightNote: "No rush to call it.",
+    neighborhood: "Greenpoint",
     ...activity(4),
   },
   {
@@ -182,6 +206,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Yes. Still nearby if you want to meet.",
     distanceLabel: "1.2 mi",
+    tonightVibe: "Stay in",
+    tonightNote: "Quiet table, then see.",
+    neighborhood: "Brooklyn Heights",
     ...activity(8),
   },
   {
@@ -200,6 +227,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "I'm still out. Hungry if you are.",
     distanceLabel: "2.1 mi",
+    tonightVibe: "Late food",
+    tonightNote: "The late table is still open.",
+    neighborhood: "Lower East Side",
     ...activity(14),
   },
   {
@@ -219,6 +249,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Still nearby. I can meet you halfway.",
     distanceLabel: "4.0 mi",
+    tonightVibe: "Grab a drink",
+    tonightNote: "One drink, maybe stay.",
+    neighborhood: "West Village",
     ...activity(0),
   },
   {
@@ -237,6 +270,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "I'm still nearby. A walk sounds better than another bar.",
     distanceLabel: "0.9 mi",
+    tonightVibe: "Night walk",
+    tonightNote: "A walk beats another crowded room.",
+    neighborhood: "East Village",
     ...activity(0),
   },
   {
@@ -256,6 +292,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Still around. I can meet wherever is easiest.",
     distanceLabel: "5.5 mi",
+    tonightVibe: "Late food",
+    tonightNote: "Last light, then something to eat.",
+    neighborhood: "Williamsburg",
     ...activity(9),
   },
   {
@@ -274,6 +313,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "The show just ended. I'm still nearby.",
     distanceLabel: "1.8 mi",
+    tonightVibe: "Still out",
+    tonightNote: "Show just ended.",
+    neighborhood: "SoHo",
     ...activity(0),
   },
   {
@@ -293,6 +335,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Yes. I'm still out if you want to meet.",
     distanceLabel: "6.4 mi",
+    tonightVibe: "Still out",
+    tonightNote: "Easy pace, one more block.",
+    neighborhood: "Chelsea",
     ...activity(18),
   },
   {
@@ -311,6 +356,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Still nearby. I'd rather talk somewhere quieter.",
     distanceLabel: "0.5 mi",
+    tonightVibe: "Grab a drink",
+    tonightNote: "Soft lights, one more song.",
+    neighborhood: "Greenpoint",
     ...activity(0),
   },
   {
@@ -330,6 +378,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "I'm still out. Window seat if we can get one.",
     distanceLabel: "2.8 mi",
+    tonightVibe: "Grab a drink",
+    tonightNote: "Window seat if it is free.",
+    neighborhood: "Brooklyn Heights",
     ...activity(7),
   },
   {
@@ -348,6 +399,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Yes. I'm still nearby and happy to meet.",
     distanceLabel: "1.4 mi",
+    tonightVibe: "Still out",
+    tonightNote: "Still out on purpose.",
+    neighborhood: "Williamsburg",
     ...activity(0),
   },
   {
@@ -367,6 +421,9 @@ export const DEMO_PEOPLE: DemoPerson[] = [
     ],
     reply: "Still nearby. Let's pick somewhere with air.",
     distanceLabel: "8.0 mi",
+    tonightVibe: "Night walk",
+    tonightNote: "Rooftop air, then somewhere easy.",
+    neighborhood: "Brooklyn Heights",
     ...activity(11),
   },
 ];

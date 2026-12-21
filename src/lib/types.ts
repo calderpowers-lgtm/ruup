@@ -15,6 +15,20 @@ export type ConversationStatus = "request" | "active";
 export type DeliveryState = "sent" | "delivered" | "read";
 export type NightPhase = "open" | "closed";
 
+export const TONIGHT_VIBES = ["Grab a drink", "Late food", "Still out", "Night walk", "Stay in"] as const;
+export type TonightVibe = (typeof TONIGHT_VIBES)[number];
+
+export const NEIGHBORHOODS = [
+  "Lower East Side",
+  "West Village",
+  "Williamsburg",
+  "SoHo",
+  "East Village",
+  "Greenpoint",
+  "Chelsea",
+  "Brooklyn Heights",
+] as const;
+
 export interface ProfilePrompt {
   prompt: string;
   answer: string;
@@ -69,6 +83,11 @@ export interface ProfileRecord {
   profileComplete: boolean;
   maxIncomingRequestsPerHour?: number | null;
   requirePromptReply?: boolean;
+  tonightVibe?: TonightVibe | null;
+  tonightNote?: string;
+  neighborhood?: string;
+  goingOutTonight?: boolean;
+  pingAtTen?: boolean;
 }
 
 export interface PhotoRecord {
@@ -149,6 +168,9 @@ export interface PublicProfile {
   activityLabel?: string;
   onlineNow?: boolean;
   requirePromptReply?: boolean;
+  tonightVibe?: TonightVibe | null;
+  tonightNote?: string;
+  neighborhood?: string;
 }
 
 export interface MeResponse {
@@ -175,6 +197,13 @@ export interface MeResponse {
   profileComplete: boolean;
   maxIncomingRequestsPerHour?: number | null;
   requirePromptReply?: boolean;
+  tonightVibe?: TonightVibe | null;
+  tonightNote?: string;
+  neighborhood?: string;
+  goingOutTonight?: boolean;
+  pingAtTen?: boolean;
+  nearbyOnline?: number;
+  goingOutCount?: number;
   hasLocation: boolean;
   onDanceFloor: boolean;
   canJoinDanceFloor: boolean;

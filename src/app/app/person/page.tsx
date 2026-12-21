@@ -79,7 +79,12 @@ function PersonView() {
           </h1>
           <VerifiedBadge verified={profile.verified} />
         </div>
-        <p className="muted mt-2">{profile.distanceLabel}</p>
+        {profile.tonightVibe ? (
+          <p className="badge mt-3 bg-white/6 text-[var(--text)]">{profile.tonightVibe}</p>
+        ) : null}
+        <p className="muted mt-2">
+          {[profile.neighborhood, profile.distanceLabel].filter(Boolean).join(" · ")}
+        </p>
         <div className="mt-2">
           <ActivityBadge label={profile.activityLabel} onlineNow={profile.onlineNow} />
         </div>
