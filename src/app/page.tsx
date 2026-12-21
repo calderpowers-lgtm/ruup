@@ -5,25 +5,26 @@ import { Wordmark } from "@/components/Wordmark";
 
 export default function WelcomePage() {
   return (
-    <main className="phone-shell flex min-h-dvh flex-col justify-between px-6 py-10">
-      <div className="fade-up">
-        <div className="mt-4">
+    <main className="phone-shell relative flex min-h-dvh flex-col justify-between overflow-hidden px-6 py-12">
+      <div className="pointer-events-none absolute top-16 left-8 h-40 w-40 rounded-full bg-[var(--green)] opacity-[0.12] blur-3xl" />
+      <div className="fade-up relative">
+        <div className="mt-6">
           <BrandMark size={88} />
         </div>
-        <div className="mt-8">
+        <div className="mt-10">
           <Wordmark size="lg" />
         </div>
-        <h1 className="display mt-6 text-5xl leading-none">Your night isn’t over.</h1>
-        <p className="mt-4 max-w-xs text-lg leading-7 text-[var(--text)]">A dating app for right now, tonight.</p>
+        <h1 className="display mt-8 text-[2.75rem] leading-[0.95]">Your night isn’t over.</h1>
+        <p className="mt-5 max-w-xs text-[17px] leading-7 text-white/78">A dating app for right now, tonight.</p>
       </div>
-      <div className="fade-up space-y-3">
+      <div className="fade-up relative space-y-3 pb-2">
         <Link href="/signup" className="btn btn-green w-full">
           Get started
         </Link>
         <Link href="/demo" className="btn btn-ghost w-full">
           Try Demo Mode
         </Link>
-        <Link href="/login" className="muted block pt-1 text-center text-sm">
+        <Link href="/login" className="block pt-2 text-center text-sm text-white/55">
           Sign in
         </Link>
       </div>

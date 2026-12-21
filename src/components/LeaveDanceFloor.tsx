@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { IconLeave } from "@/components/Icons";
 import { api, ApiError } from "@/lib/client";
 
 export const LEAVE_CONFIRMATION =
@@ -39,7 +40,7 @@ export function LeaveDanceFloor({
       <button
         className={
           pill
-            ? "badge border border-[var(--line)] bg-transparent text-[var(--text)]"
+            ? "inline-flex items-center gap-1 text-[13px] font-medium text-white/60 hover:text-white"
             : compact
               ? "btn btn-ghost min-h-10 w-full text-sm"
               : "btn btn-ghost w-full"
@@ -47,12 +48,19 @@ export function LeaveDanceFloor({
         type="button"
         onClick={() => setOpen(true)}
       >
-        {pill ? "Leave" : "Leave the dance floor"}
+        {pill ? (
+          <>
+            <IconLeave size={16} />
+            Leave
+          </>
+        ) : (
+          "Leave the dance floor"
+        )}
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(
-            <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 px-4 pb-8">
-              <div className="card w-full max-w-[400px] p-5">
+            <div className="sheet-scrim fixed inset-0 z-[80] flex items-end justify-center px-4 pb-8">
+              <div className="w-full max-w-[400px] rounded-[28px] bg-[#141614] p-5 ring-1 ring-white/10">
                 <p className="leading-7">{LEAVE_CONFIRMATION}</p>
                 <p className="muted mt-3 text-xs leading-5">
                   Screenshots cannot be recalled. Reports and security records are kept separately under limited retention.

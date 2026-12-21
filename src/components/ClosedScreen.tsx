@@ -107,22 +107,25 @@ export function ClosedScreen({ night }: { night: NightSession }) {
   const count = me?.goingOutCount ?? 41;
 
   return (
-    <section className="fade-up px-6 pt-3 pb-4">
-      <p className="muted">Your night isn’t over.</p>
-      <p className="badge mt-3 w-fit bg-white/6 text-[var(--muted)]">Closed until night</p>
-      <h1 className="display mt-2 text-3xl leading-none tracking-tight">Doors open at 10.</h1>
-      <p className="mt-2 text-sm leading-5 text-[var(--green)]">
+    <section className="fade-up px-6 pt-4 pb-3">
+      <p className="text-sm text-white/50">Your night isn’t over.</p>
+      <p className="mt-3 text-[12px] font-medium text-white/40">Closed until night</p>
+      <h1 className="display mt-2 text-[2.35rem] leading-none">Doors open at 10.</h1>
+      <p className="mt-3 text-[15px] leading-6 text-[var(--green)]">
         {count} verified people nearby are in for tonight
       </p>
-      <div className="card mt-3 p-3">
-        <p className="muted text-sm">Opens in</p>
-        <p className="display mt-1 text-3xl tracking-wide text-[var(--green)]">{formatCountdown(remaining)}</p>
-        <p className="muted mt-1 text-sm">{zoneLabel ? `Local time · ${zoneLabel}` : "Local time"}</p>
+      <div className="mt-5">
+        <p className="text-sm text-white/45">Opens in</p>
+        <p className="mt-1 text-[48px] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--green)]">
+          {formatCountdown(remaining)}
+        </p>
+        <p className="mt-2 text-sm text-white/45">{zoneLabel ? `Local time · ${zoneLabel}` : "Local time"}</p>
       </div>
-      <button className={`btn btn-compact mt-3 w-full ${goingOut ? "btn-ghost" : "btn-green"}`} type="button" onClick={() => toggleRsvp()}>
+      <div className="mt-5 rounded-[24px] bg-white/[0.04] p-4 ring-1 ring-white/[0.07]">
+      <button className={`btn w-full ${goingOut ? "btn-ghost" : "btn-green"}`} type="button" onClick={() => toggleRsvp()}>
         {goingOut ? "You're out tonight" : "I'm out tonight"}
       </button>
-      <div className="mt-2">
+      <div className="mt-3">
         <TonightVibePicker
           compact
           vibe={vibe}
@@ -136,11 +139,12 @@ export function ClosedScreen({ night }: { night: NightSession }) {
           }}
         />
       </div>
-      <label className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] px-4 py-2.5 text-sm">
+      <label className="mt-3 flex items-center justify-between gap-3 text-sm text-white/80">
         <span>Ping me at 10 p.m.</span>
         <input type="checkbox" checked={Boolean(me?.pingAtTen)} onChange={() => togglePing()} />
       </label>
-      {tip ? <p className="muted mt-2 text-xs leading-5">{tip}</p> : null}
+      </div>
+      {tip ? <p className="mt-2 text-xs leading-5 text-white/45">{tip}</p> : null}
       {error ? <p className="mt-2 text-sm text-[var(--danger)]">{error}</p> : null}
     </section>
   );

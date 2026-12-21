@@ -55,15 +55,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={{ me, refresh }}>
       <div className="phone-shell flex h-dvh flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
           <Wordmark size="sm" />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button
-              className="badge bg-[var(--green)] text-[#101110]"
+              className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/55"
               type="button"
               onClick={() => setPreviewOpen(true)}
             >
-              DEMO
+              Demo
             </button>
             {me?.onDanceFloor ? <LeaveDanceFloor pill onLeft={refresh} /> : null}
           </div>

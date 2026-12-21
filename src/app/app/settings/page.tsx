@@ -197,6 +197,9 @@ export default function SettingsPage() {
         <Link href="/onboarding/verify" className="btn btn-ghost w-full">
           Verification
         </Link>
+        <Link href="/onboarding/standards" className="btn btn-ghost w-full">
+          Set your standards
+        </Link>
         <Link href="/app/safety" className="btn btn-ghost w-full">
           Safety, blocks, and reports
         </Link>

@@ -1,3 +1,5 @@
+import { IconCheck } from "@/components/Icons";
+
 export function VerifiedBadge({
   verified,
   compact = false,
@@ -8,17 +10,14 @@ export function VerifiedBadge({
   if (!verified) return null;
   if (compact) {
     return (
-      <span
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--green)] text-[11px] font-black text-[#101110]"
-        title="Selfie verification succeeded"
-        aria-label="Verified"
-      >
-        ✓
+      <span className="inline-flex text-[var(--green)]" title="Selfie verification succeeded" aria-label="Verified">
+        <IconCheck size={16} />
       </span>
     );
   }
   return (
-    <span className="badge bg-[rgba(57,232,121,0.16)] text-[var(--green)]" title="Selfie verification succeeded">
+    <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--green)]" title="Selfie verification succeeded">
+      <IconCheck size={16} />
       Verified
     </span>
   );

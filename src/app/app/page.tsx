@@ -23,18 +23,13 @@ export default function NightHomePage() {
     return (
       <main className="min-h-0 flex-1 overflow-y-auto pb-4">
         <ClosedScreen night={current.night} />
-        <div className="space-y-2 px-6 pb-3">
-          <Link href="/onboarding" className="btn btn-ghost btn-compact w-full">
-            Edit profile
-          </Link>
-          <Link href="/onboarding/verify" className="btn btn-ghost btn-compact w-full">
-            Verification
-          </Link>
-          <Link href="/onboarding/standards" className="btn btn-ghost btn-compact w-full">
-            Set your standards
-          </Link>
-          <Link href="/app/settings" className="btn btn-ghost btn-compact w-full">
-            Account and safety
+        <div className="px-6 pb-4">
+          <Link
+            href="/app/settings"
+            className="flex items-center justify-between rounded-[20px] bg-white/[0.04] px-4 py-3.5 text-[15px] font-medium ring-1 ring-white/[0.07]"
+          >
+            Profile & standards
+            <span aria-hidden="true">→</span>
           </Link>
         </div>
       </main>
@@ -105,7 +100,7 @@ export default function NightHomePage() {
 
   return (
     <main className="fade-up px-6 py-8">
-      <p className="badge bg-[rgba(57,232,121,0.12)] text-[var(--green)]">Tonight · {current.night.sessionId}</p>
+      <p className="text-[13px] font-medium text-[var(--green)]">Tonight · {current.night.sessionId}</p>
       <h1 className="display mt-5 text-5xl leading-none">Meet tonight.</h1>
       <p className="muted mt-4 leading-7">
         Opening the app does not make you visible. Join the dance floor when you are ready.
@@ -170,9 +165,9 @@ export default function NightHomePage() {
       ) : null}
       <p className="muted mt-6 text-sm">Closes at 7:00 a.m. local time. New night. Fresh start.</p>
       {vibeOpen ? (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setVibeOpen(false)}>
+        <div className="sheet-scrim fixed inset-0 z-[60] flex items-end justify-center" onClick={() => setVibeOpen(false)}>
           <div
-            className="w-full max-w-[430px] rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+            className="w-full max-w-[430px] rounded-t-[28px] bg-[#141614] px-5 pt-4 pb-6"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />

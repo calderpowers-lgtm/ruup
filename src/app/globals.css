@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #101110;
-  --bg-elev: #171917;
-  --card: #1e211e;
-  --line: rgba(245, 243, 236, 0.12);
+  --bg: #0b0c0b;
+  --bg-elev: #141614;
+  --card: #141614;
+  --line: rgba(255, 255, 255, 0.07);
   --text: #f5f3ec;
-  --muted: rgba(245, 243, 236, 0.62);
+  --muted: rgba(245, 243, 236, 0.58);
   --green: #39e879;
   --lime: #39e879;
   --danger: #ff6b7a;
@@ -15,8 +15,8 @@
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--text);
-  --font-sans: var(--font-manrope);
-  --font-display: var(--font-syne);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-inter);
 }
 
 * {
@@ -33,10 +33,9 @@ body {
 }
 
 body {
-  font-family: var(--font-manrope), sans-serif;
-  background:
-    radial-gradient(900px 420px at 50% -8%, rgba(57, 232, 121, 0.12), transparent 55%),
-    var(--bg);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  letter-spacing: -0.011em;
 }
 
 button,
@@ -52,15 +51,18 @@ select {
   min-height: 100dvh;
   margin: 0 auto;
   position: relative;
+  background: var(--bg);
 }
 
 .display {
-  font-family: var(--font-syne), sans-serif;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.03em;
+  font-weight: 650;
 }
 
 .card {
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 24px;
 }
 
@@ -73,8 +75,8 @@ select {
   padding: 0 18px;
   border-radius: 999px;
   border: 0;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   transition: transform 160ms ease, opacity 160ms ease, background 160ms ease;
 }
 
@@ -89,13 +91,13 @@ select {
 .btn-lime,
 .btn-green {
   background: var(--green);
-  color: #101110;
+  color: #0b0c0b;
 }
 
 .btn-ghost {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text);
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .btn-danger {
@@ -108,8 +110,8 @@ select {
   width: 100%;
   min-height: 52px;
   border-radius: 16px;
-  border: 1px solid var(--line);
-  background: var(--bg-elev);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text);
   padding: 12px 14px;
   outline: none;
@@ -130,9 +132,49 @@ select {
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(245, 243, 236, 0.72);
+}
+
+.chip-on {
+  background: rgba(57, 232, 121, 0.16);
+  color: var(--green);
+}
+
+.icon-btn {
+  display: inline-flex;
+  height: 34px;
+  width: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(245, 243, 236, 0.86);
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.sheet-scrim {
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(20px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .pulse {
@@ -147,10 +189,6 @@ select {
   50% {
     opacity: 0.45;
   }
-}
-
-.filter-scroll {
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
 }
 
 .no-scrollbar {

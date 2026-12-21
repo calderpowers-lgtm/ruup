@@ -25,9 +25,9 @@ export function SpotSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={onClose}>
+    <div className="sheet-scrim fixed inset-0 z-[60] flex items-end justify-center" onClick={onClose}>
       <div
-        className="w-full max-w-[430px] rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+        className="w-full max-w-[430px] rounded-t-[28px] bg-[#141614] px-5 pt-4 pb-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
@@ -65,7 +65,7 @@ export function SpotSheet({
           {SPOT_TIMES.map((item) => (
             <button
               key={item}
-              className={`badge ${when === item ? "bg-[var(--green)] text-[#101110]" : "bg-white/6 text-[var(--muted)]"}`}
+              className={`chip ${when === item ? "chip-on" : ""}`}
               type="button"
               onClick={() => setWhen(item)}
             >

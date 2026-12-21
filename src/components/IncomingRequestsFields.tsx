@@ -26,7 +26,7 @@ export function IncomingRequestsFields({
         </p>
       </div>
       <div>
-        <p className="muted mb-2 text-xs uppercase tracking-wide">Max per hour</p>
+        <p className="muted mb-2 text-xs">Max per hour</p>
         <div className="flex flex-wrap gap-2">
           {LIMITS.map((limit) => {
             const on = maxIncomingRequestsPerHour === limit.value;

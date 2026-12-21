@@ -1,5 +1,6 @@
 "use client";
 
+import { IconPin } from "@/components/Icons";
 import type { SpotInvite } from "@/lib/types";
 
 export function SpotInviteCard({
@@ -15,9 +16,12 @@ export function SpotInviteCard({
     spot.status === "in" ? "They're in" : spot.status === "another" ? "Pick another" : mine ? "Waiting on a reply" : "Spot invite";
 
   return (
-    <div className="max-w-[86%] rounded-3xl border border-[rgba(57,232,121,0.35)] bg-[rgba(57,232,121,0.1)] px-4 py-3">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--green)]">Spot invite</p>
-      <p className="mt-1 text-sm font-bold leading-5">
+    <div className="max-w-[86%] rounded-[20px] border border-[rgba(57,232,121,0.28)] bg-[rgba(57,232,121,0.08)] px-4 py-3 backdrop-blur-md">
+      <p className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--green)]">
+        <IconPin size={14} />
+        Spot invite
+      </p>
+      <p className="mt-1 text-sm font-semibold leading-5">
         {spot.name} · {spot.neighborhood} · {spot.when}
       </p>
       <p className="muted mt-1 text-xs">{statusLabel}</p>

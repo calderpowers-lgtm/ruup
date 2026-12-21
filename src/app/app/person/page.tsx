@@ -93,7 +93,7 @@ function PersonView() {
           <div className="mt-5 space-y-3">
             {profile.prompts.map((item) => (
               <div key={item.prompt} className="card p-4">
-                <p className="muted text-xs uppercase tracking-wide">{item.prompt}</p>
+                <p className="muted text-xs">{item.prompt}</p>
                 <p className="mt-2">{item.answer}</p>
               </div>
             ))}

@@ -46,18 +46,18 @@ export function PreviewControls({
       {trigger ? (
         <div className="fixed top-3 right-3 z-50">
           <button
-            className="badge bg-[var(--green)] text-[#101110]"
+            className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/55"
             type="button"
             onClick={() => setOpen(!open)}
           >
-            DEMO
+            Demo
           </button>
         </div>
       ) : null}
       {open ? (
-        <div className="fixed inset-0 z-[70] bg-black/55" onClick={() => setOpen(false)}>
+        <div className="sheet-scrim fixed inset-0 z-[70]" onClick={() => setOpen(false)}>
           <div
-            className="card absolute top-14 right-3 w-[min(18.5rem,calc(100vw-1.5rem))] p-4 text-sm shadow-none"
+            className="absolute top-14 right-3 w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[24px] bg-[#141614]/95 p-4 text-sm ring-1 ring-white/10 backdrop-blur-xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">

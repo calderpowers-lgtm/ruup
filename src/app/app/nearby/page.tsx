@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ClosedScreen } from "@/components/ClosedScreen";
+import { IconChevronDown, IconChevronUp, IconClose } from "@/components/Icons";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { withBasePath } from "@/lib/base-path";
 import { api, ApiError } from "@/lib/client";
@@ -13,7 +14,7 @@ const FILTERS = ["All", ...TONIGHT_VIBES] as const;
 type VibeFilter = (typeof FILTERS)[number];
 
 function compactActivity(person: PublicProfile) {
-  if (person.onlineNow) return "Online now";
+  if (person.onlineNow) return "Online";
   return (person.activityLabel || "Active earlier tonight").replace("minutes ago", "min ago");
 }
 
@@ -30,6 +31,7 @@ export default function NearbyPage() {
   const [undoOpen, setUndoOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [vibeFilter, setVibeFilter] = useState<VibeFilter>("All");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const [animating, setAnimating] = useState(false);
   const undoTimer = useRef<number | null>(null);
@@ -157,27 +159,20 @@ export default function NearbyPage() {
       ) : null}
 
       {me.onDanceFloor ? (
-        <div className="shrink-0 px-3 pb-1.5">
-          <p className="text-[11px] text-[var(--green)]">{me.nearbyOnline ?? 0} online nearby</p>
-          <div className="no-scrollbar filter-scroll mt-1 flex gap-1 overflow-x-auto pr-6">
-            {FILTERS.map((item) => {
-              const on = vibeFilter === item;
-              return (
-                <button
-                  key={item}
-                  className={`badge shrink-0 px-2 py-1 text-[10px] ${on ? "bg-[var(--green)] text-[#101110]" : "bg-white/6 text-[var(--muted)]"}`}
-                  type="button"
-                  onClick={() => {
-                    setVibeFilter(item);
-                    setPhotoIndex(0);
-                    setShift({ x: 0, y: 0 });
-                  }}
-                >
-                  {item}
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex shrink-0 items-center justify-between px-4 pt-1 pb-2">
+          <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white/55">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--green)]" aria-hidden="true" />
+            {me.nearbyOnline ?? 0} nearby
+          </p>
+          <button
+            className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 text-[12px] font-medium text-white/75"
+            type="button"
+            aria-label="Vibe filter"
+            onClick={() => setFilterOpen(true)}
+          >
+            {vibeFilter === "All" ? "All vibes" : vibeFilter}
+            <IconChevronDown size={14} />
+          </button>
         </div>
       ) : null}
 
@@ -221,7 +216,7 @@ export default function NearbyPage() {
       {current ? (
         <article
           ref={cardRef}
-          className="relative min-h-0 flex-1 overflow-hidden bg-[#171917]"
+          className="relative mx-3 mb-2 min-h-0 flex-1 overflow-hidden rounded-[28px] bg-[#141614] shadow-[0_24px_60px_rgba(0,0,0,0.65)] ring-1 ring-white/10"
           style={{
             touchAction: "none",
             transform: `translate3d(${shift.x}px, ${shift.y}px, 0) rotate(${rotation}deg)`,
@@ -293,38 +288,44 @@ export default function NearbyPage() {
             <img src={activePhoto} alt="" className="absolute inset-0 h-full w-full object-cover object-top" draggable={false} />
           ) : null}
           <div
-            className="pointer-events-none absolute top-16 left-4 z-20 rounded-xl border-2 border-white px-3 py-1 text-lg font-black tracking-wide text-white"
+            className="pointer-events-none absolute top-16 left-4 z-20 rounded-xl border border-white/80 px-3 py-1 text-sm font-semibold tracking-[-0.02em] text-white"
             style={{ opacity: passStrength }}
           >
-            PASS
+            Pass
           </div>
-          <div className="absolute inset-x-3 top-2 z-10 flex gap-1">
+          <div className="absolute inset-x-3 top-[10px] z-10 flex gap-1">
             {photos.map((photo, index) => (
               <span
                 key={`${photo}-${index}`}
-                className={`h-1 flex-1 rounded-full ${index === photoIndex ? "bg-white" : "bg-white/35"}`}
+                className={`h-[2.5px] flex-1 rounded-full shadow-[0_0_0_1px_rgba(0,0,0,0.18)] ${index === photoIndex ? "bg-white" : "bg-white/40"}`}
               />
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/78 to-transparent px-4 pt-20 pb-3">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pt-24 pb-3">
             <div className="pointer-events-auto">
               <div className="flex items-center gap-2">
-                <p className="display text-[1.7rem] leading-none">
+                <p className="text-[28px] leading-none font-semibold tracking-[-0.03em]">
                   {current.displayName}, {current.age}
                 </p>
                 <VerifiedBadge verified={current.verified} compact />
+                <button
+                  className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 backdrop-blur-md"
+                  type="button"
+                  aria-label="Open profile"
+                  onClick={() => setSheetOpen(true)}
+                >
+                  <IconChevronUp size={16} />
+                </button>
               </div>
-              {current.tonightVibe ? (
-                <p className="mt-1.5 inline-flex rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold text-white">
-                  {current.tonightVibe}
-                </p>
-              ) : null}
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm text-white/86">
+              <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] text-white/82">
+                {current.tonightVibe ? (
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs text-white backdrop-blur-md">{current.tonightVibe}</span>
+                ) : null}
+                {current.tonightVibe && current.neighborhood ? <span>·</span> : null}
                 {current.neighborhood ? <span>{current.neighborhood}</span> : null}
-                {current.neighborhood ? <span>·</span> : null}
-                <span>{current.distanceLabel}</span>
-                <span>·</span>
-                <span className={`inline-flex items-center gap-1.5 ${current.onlineNow ? "text-[var(--green)]" : "text-white/70"}`}>
+                {current.distanceLabel ? <span>· {current.distanceLabel}</span> : null}
+                <span className={`inline-flex items-center gap-1 ${current.onlineNow ? "text-[var(--green)]" : "text-white/65"}`}>
+                  <span aria-hidden="true">·</span>
                   <span
                     className={`inline-block h-1.5 w-1.5 rounded-full ${current.onlineNow ? "bg-[var(--green)]" : "bg-white/50"}`}
                     aria-hidden="true"
@@ -333,21 +334,19 @@ export default function NearbyPage() {
                 </span>
               </p>
               <button className="mt-1.5 block w-full text-left" type="button" onClick={() => setSheetOpen(true)}>
-                <span className="line-clamp-1 text-sm text-white/82">{current.bio || "On the dance floor tonight."}</span>
+                <span className="line-clamp-1 text-[14px] text-white/80">{current.bio || "On the dance floor tonight."}</span>
               </button>
-              <button
-                className="mt-1.5 rounded-full bg-white/12 px-2.5 py-1 text-xs font-bold"
-                type="button"
-                onClick={() => setSheetOpen(true)}
-              >
-                Prompts
-              </button>
-              <div className="mt-2.5 grid grid-cols-2 gap-3">
-                <button className="btn btn-ghost min-h-11 bg-black/35" type="button" onClick={() => pass(current.id)}>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <button
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/10 text-[15px] font-medium text-white backdrop-blur-md"
+                  type="button"
+                  onClick={() => pass(current.id)}
+                >
+                  <IconClose size={16} />
                   Pass
                 </button>
                 <button
-                  className="btn btn-green min-h-11"
+                  className="inline-flex h-12 items-center justify-center rounded-full bg-[var(--green)] text-[15px] font-semibold text-[#0B0C0B]"
                   type="button"
                   onClick={() => {
                     setComposerOpen(true);
@@ -373,10 +372,42 @@ export default function NearbyPage() {
         </div>
       ) : null}
 
-      {sheetOpen && current ? (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setSheetOpen(false)}>
+      {filterOpen ? (
+        <div className="sheet-scrim fixed inset-0 z-[60] flex items-end justify-center" onClick={() => setFilterOpen(false)}>
           <div
-            className="max-h-[82dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+            className="w-full max-w-[430px] rounded-t-[28px] bg-[#141614] px-5 pt-4 pb-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
+            <p className="text-lg font-semibold tracking-[-0.03em]">Tonight’s vibe</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {FILTERS.map((item) => {
+                const on = vibeFilter === item;
+                return (
+                  <button
+                    key={item}
+                    className={`chip ${on ? "chip-on" : ""}`}
+                    type="button"
+                    onClick={() => {
+                      setVibeFilter(item);
+                      setPhotoIndex(0);
+                      setShift({ x: 0, y: 0 });
+                      setFilterOpen(false);
+                    }}
+                  >
+                    {item === "All" ? "All vibes" : item}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {sheetOpen && current ? (
+        <div className="sheet-scrim fixed inset-0 z-[60] flex items-end justify-center" onClick={() => setSheetOpen(false)}>
+          <div
+            className="max-h-[82dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] bg-[#141614] px-5 pt-4 pb-6"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
@@ -398,7 +429,7 @@ export default function NearbyPage() {
               <div className="mt-4 space-y-3">
                 {current.prompts.map((item) => (
                   <div key={item.prompt} className="card p-4">
-                    <p className="muted text-xs uppercase tracking-wide">{item.prompt}</p>
+                    <p className="muted text-xs tracking-[-0.01em]">{item.prompt}</p>
                     <p className="mt-2">{item.answer}</p>
                   </div>
                 ))}
@@ -422,9 +453,9 @@ export default function NearbyPage() {
       ) : null}
 
       {composerOpen && current ? (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setComposerOpen(false)}>
+        <div className="sheet-scrim fixed inset-0 z-[60] flex items-end justify-center" onClick={() => setComposerOpen(false)}>
           <form
-            className="w-full max-w-[430px] rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+            className="w-full max-w-[430px] rounded-t-[28px] bg-[#141614] px-5 pt-4 pb-6"
             onClick={(event) => event.stopPropagation()}
             onSubmit={(event) => sendIntro(event, current.id)}
           >

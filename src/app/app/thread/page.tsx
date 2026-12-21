@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
+import { IconArrowUp, IconBookmark, IconChevronLeft, IconPin, IconShield, IconVideo } from "@/components/Icons";
 import { ShareNightSheet } from "@/components/ShareNightSheet";
 import { SpotInviteCard } from "@/components/SpotInviteCard";
 import { SpotSheet } from "@/components/SpotSheet";
@@ -154,14 +155,14 @@ function ThreadView() {
 
   return (
     <main className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--line)] px-3 py-2">
+      <div className="flex shrink-0 items-center gap-2 border-b border-white/[0.07] px-2 py-2">
         <button
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
+          className="flex h-9 w-8 shrink-0 items-center justify-center text-white/80"
           type="button"
           aria-label="Back to inbox"
           onClick={() => router.push("/app/messages/")}
         >
-          ←
+          <IconChevronLeft size={22} />
         </button>
         <div className="relative h-9 w-9 shrink-0">
           {photo ? (
@@ -171,49 +172,39 @@ function ThreadView() {
             <div className="h-9 w-9 rounded-full bg-white/8" />
           )}
           {conversation.otherUser.onlineNow ? (
-            <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-[#101110] bg-[var(--green)]" />
+            <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-[#0B0C0B] bg-[var(--green)]" />
           ) : null}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">
+          <p className="truncate text-[15px] font-semibold tracking-[-0.02em]">
             {conversation.otherUser.displayName}, {conversation.otherUser.age}
           </p>
-          <p className="muted truncate text-[11px]">{kept ? "Kept" : "ends 7 a.m."}</p>
+          <p className="truncate text-[11px] text-white/45">{kept ? "Kept" : "ends 7 a.m."}</p>
         </div>
-      </div>
-      {conversation.status === "active" ? (
-        <div className="flex shrink-0 gap-1.5 overflow-x-auto px-3 py-2 no-scrollbar">
-          <button
-            className="badge bg-white/6 text-[var(--text)]"
-            type="button"
-            aria-label="Vibe check"
-            onClick={() => setVibeCheckOpen(true)}
-          >
-            Vibe
-          </button>
-          <button
-            className="badge bg-white/6 text-[var(--text)]"
-            type="button"
-            aria-label="Share my night"
-            onClick={() => setShareOpen(true)}
-          >
-            Share
-          </button>
-          {kept ? (
-            <span className="badge bg-[rgba(57,232,121,0.16)] text-[var(--green)]">Kept</span>
-          ) : conversation.canKeep ? (
+        {conversation.status === "active" ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button className="icon-btn" type="button" aria-label="Vibe check" title="Vibe check" onClick={() => setVibeCheckOpen(true)}>
+              <IconVideo size={18} />
+            </button>
+            <button className="icon-btn" type="button" aria-label="Share my night" title="Share my night" onClick={() => setShareOpen(true)}>
+              <IconShield size={18} />
+            </button>
             <button
-              className="badge bg-white/6 text-[var(--text)]"
+              className={`icon-btn ${kept ? "bg-[rgba(57,232,121,0.16)] text-[var(--green)]" : ""}`}
               type="button"
               aria-label="Keep past 7 a.m."
-              onClick={() => keepPastMorning()}
+              title="Keep past 7 a.m."
+              disabled={!kept && !conversation.canKeep}
+              onClick={() => {
+                if (!kept && conversation.canKeep) void keepPastMorning();
+              }}
             >
-              Keep
+              <IconBookmark size={18} />
             </button>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          </div>
+        ) : null}
+      </div>
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
         {conversation.messages.map((message) =>
           message.kind === "spot" && message.spot ? (
             <div key={message.id} className={message.mine ? "flex justify-end" : ""}>
@@ -228,10 +219,10 @@ function ThreadView() {
           ) : (
             <div
               key={message.id}
-              className={`max-w-[80%] rounded-3xl px-4 py-3 ${message.mine ? "ml-auto bg-[var(--green)] text-[#101110]" : "bg-white/8"}`}
+              className={`max-w-[78%] rounded-[20px] px-3.5 py-2.5 ${message.mine ? "ml-auto bg-[var(--green)] text-[#0B0C0B]" : "bg-[#1C1F1C]"}`}
             >
-              <p>{message.body}</p>
-              <p className="mt-1 text-[10px] uppercase opacity-70">
+              <p className="text-[15px] leading-5">{message.body}</p>
+              <p className="mt-1 text-[10px] tabular-nums opacity-60">
                 {new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                 {message.mine ? ` · ${message.delivery}` : ""}
               </p>
@@ -239,8 +230,8 @@ function ThreadView() {
           ),
         )}
         {typing ? (
-          <div className="max-w-[80%] rounded-3xl bg-white/8 px-4 py-3">
-            <p className="muted text-sm">{conversation.otherUser.displayName} is typing…</p>
+          <div className="max-w-[78%] rounded-[20px] bg-[#1C1F1C] px-3.5 py-2.5">
+            <p className="text-sm text-white/55">{conversation.otherUser.displayName} is typing…</p>
           </div>
         ) : null}
         <div ref={endRef} />
@@ -250,7 +241,7 @@ function ThreadView() {
       ) : null}
       {error ? <p className="shrink-0 px-4 text-sm text-[var(--danger)]">{error}</p> : null}
       {conversation.messages.at(-1)?.mine ? (
-        <button className="btn btn-ghost mx-4 mt-2 min-h-10 shrink-0" type="button" onClick={simulateReply}>
+        <button className="mx-4 mt-1 shrink-0 text-left text-xs text-white/40" type="button" onClick={simulateReply}>
           Simulate reply
         </button>
       ) : null}
@@ -309,21 +300,33 @@ function ThreadView() {
         />
       ) : null}
       {conversation.canSend ? (
-        <form className="mt-2 flex shrink-0 items-center gap-2 px-3 pb-2" onSubmit={send}>
-          {conversation.status === "active" ? (
+        <form className="shrink-0 px-3 pt-1 pb-2" onSubmit={send}>
+          <div className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.07] px-2 py-1.5">
+            {conversation.status === "active" ? (
+              <button
+                className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-white/70"
+                type="button"
+                aria-label="Pick a spot"
+                title="Pick a spot"
+                onClick={() => setSpotOpen(true)}
+              >
+                <IconPin size={18} />
+              </button>
+            ) : null}
+            <input
+              className="min-w-0 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-white/35"
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              placeholder="Message"
+            />
             <button
-              className="badge shrink-0 bg-white/6 text-[var(--text)]"
-              type="button"
-              aria-label="Pick a spot"
-              onClick={() => setSpotOpen(true)}
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-[#0B0C0B]"
+              type="submit"
+              aria-label={conversation.status === "request" ? "Reply" : "Send"}
             >
-              Spot
+              <IconArrowUp size={18} />
             </button>
-          ) : null}
-          <input className="field min-h-11" value={body} onChange={(event) => setBody(event.target.value)} placeholder="Message" />
-          <button className="btn btn-green min-h-11 px-4" type="submit">
-            {conversation.status === "request" ? "Reply" : "Send"}
-          </button>
+          </div>
         </form>
       ) : null}
     </main>

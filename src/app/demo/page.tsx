@@ -25,7 +25,7 @@ export default function DemoPage() {
   return (
     <main className="phone-shell flex min-h-dvh flex-col justify-center px-6 py-10">
       <Wordmark size="sm" />
-      <p className="badge mt-6 w-fit bg-[var(--green)] text-[#101110]">DEMO</p>
+      <p className="mt-6 w-fit rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/55">Demo</p>
       <h1 className="display mt-5 text-4xl">Opening tonight.</h1>
       <p className="muted mt-3 leading-7">Opening the dance floor.</p>
       {error ? <p className="mt-4 text-sm text-[var(--danger)]">{error}</p> : <p className="muted mt-6">Loading the dance floor…</p>}

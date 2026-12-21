@@ -39,68 +39,61 @@ export default function InboxPage() {
   }
 
   const items = tab === "requests" ? requests : conversations;
+  const chatUnread = conversations.reduce((sum, item) => sum + item.unreadCount, 0);
 
   return (
-    <main className="px-5 py-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="display text-4xl">Inbox</h1>
-        <span className="rounded-full bg-white/6 px-2.5 py-1 text-[11px] font-bold text-[var(--muted)]">
-          Resets at 7:00 a.m.
-        </span>
+    <main className="px-5 pt-3 pb-4">
+      <div className="flex items-end justify-between gap-3">
+        <h1 className="display text-[2rem] leading-none">Inbox</h1>
+        <span className="pb-0.5 text-[11px] text-white/40">Resets at 7:00 a.m.</span>
       </div>
       {error ? <p className="mt-4 text-sm text-[var(--danger)]">{error}</p> : null}
-      <div className="mt-5 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 rounded-full bg-white/[0.06] p-1">
         <button
-          className={`btn ${tab === "requests" ? "btn-green" : "btn-ghost"}`}
+          className={`rounded-full py-2 text-sm font-medium ${tab === "requests" ? "bg-white/[0.1] text-white" : "text-white/50"}`}
           type="button"
           onClick={() => setTab("requests")}
         >
-          Requests {requests.length ? requests.length : ""}
+          Requests{requests.length ? ` ${requests.length}` : ""}
         </button>
         <button
-          className={`btn ${tab === "chats" ? "btn-green" : "btn-ghost"}`}
+          className={`rounded-full py-2 text-sm font-medium ${tab === "chats" ? "bg-white/[0.1] text-white" : "text-white/50"}`}
           type="button"
           onClick={() => setTab("chats")}
         >
-          Chats {conversations.reduce((sum, item) => sum + item.unreadCount, 0) || ""}
+          Chats{chatUnread ? ` ${chatUnread}` : ""}
         </button>
       </div>
-      <div className="mt-5 space-y-3">
+      <div className="mt-2">
         {items.length === 0 ? (
-          <p className="muted text-sm">{tab === "requests" ? "No requests tonight." : "No chats yet."}</p>
+          <p className="mt-6 text-sm text-white/45">{tab === "requests" ? "No requests tonight." : "No chats yet."}</p>
         ) : null}
         {items.map((item) => (
-          <Link key={item.id} href={`/app/thread/?id=${item.id}`} className="card flex items-center gap-3 p-3">
-            <div className="relative h-14 w-14 shrink-0">
+          <Link key={item.id} href={`/app/thread/?id=${item.id}`} className="flex items-center gap-3 border-b border-white/[0.06] py-3">
+            <div className="relative h-12 w-12 shrink-0">
               {item.otherUser.photos[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.otherUser.photos[0]}
-                  alt=""
-                  className="h-14 w-14 rounded-full object-cover object-top"
-                />
+                <img src={item.otherUser.photos[0]} alt="" className="h-12 w-12 rounded-full object-cover object-top" />
               ) : (
-                <div className="h-14 w-14 rounded-full bg-white/8" />
+                <div className="h-12 w-12 rounded-full bg-white/8" />
               )}
               {item.otherUser.onlineNow ? (
-                <span className="absolute right-0 bottom-0 h-3.5 w-3.5 rounded-full border-2 border-[#1e211e] bg-[var(--green)]" />
+                <span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-[#0B0C0B] bg-[var(--green)]" />
               ) : null}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-3">
-                <p className="truncate font-bold">
+                <p className="truncate text-[15px] font-semibold tracking-[-0.02em]">
                   {item.otherUser.displayName}, {item.otherUser.age}
                 </p>
-                <span className="muted shrink-0 text-xs">{stamp(item.lastMessageAt)}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-white/40">{stamp(item.lastMessageAt)}</span>
               </div>
-              <p className="muted mt-1 line-clamp-1 text-sm">
+              <p className="mt-0.5 line-clamp-1 text-sm text-white/50">
                 {me.privatePreviews ? "New message" : item.lastMessage}
               </p>
-              {item.keptPastMorning ? (
-                <p className="mt-1 text-xs text-[var(--green)]">Kept past 7 a.m.</p>
-              ) : null}
+              {item.keptPastMorning ? <p className="mt-0.5 text-xs text-[var(--green)]">Kept past 7 a.m.</p> : null}
             </div>
-            {item.unreadCount > 0 ? <span className="text-[var(--green)]">{item.unreadCount}</span> : null}
+            {item.unreadCount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--green)]" /> : null}
           </Link>
         ))}
       </div>

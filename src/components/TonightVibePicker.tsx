@@ -25,7 +25,7 @@ export function TonightVibePicker({
             <button
               key={item}
               type="button"
-              className={`badge ${on ? "bg-[var(--green)] text-[#101110]" : "bg-white/6 text-[var(--muted)]"}`}
+              className={`chip ${on ? "chip-on" : ""}`}
               onClick={() => onVibeChange(item)}
             >
               {item}

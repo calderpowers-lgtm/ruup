@@ -59,7 +59,7 @@ export function ShareNightSheet({
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70" onClick={onClose}>
       <div
-        className="w-full max-w-[430px] rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+        className="w-full max-w-[430px] rounded-t-[28px] bg-[#141614] px-5 pt-4 pb-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
