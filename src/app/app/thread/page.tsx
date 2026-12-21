@@ -6,7 +6,8 @@ import { ActivityBadge } from "@/components/ActivityBadge";
 import { api, ApiError } from "@/lib/client";
 import type { ConversationView } from "@/lib/types";
 
-function remaining(expiresAt: string, serverNow: string) {
+function remaining(expiresAt: string, serverNow: string, keptPastMorning: boolean) {
+  if (keptPastMorning) return "Kept past 7 a.m.";
   const ms = Math.max(0, new Date(expiresAt).getTime() - new Date(serverNow).getTime());
   const hours = Math.floor(ms / 3600000);
   const minutes = Math.floor((ms % 3600000) / 60000);
@@ -99,6 +100,15 @@ function ThreadView() {
     }
   }
 
+  async function keepPastMorning() {
+    try {
+      const data = await api<ConversationView>(`/api/conversations/${id}/keep`, { method: "POST" });
+      setConversation(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not keep this chat.");
+    }
+  }
+
   if (!conversation) {
     return (
       <main className="px-6 py-10">
@@ -113,17 +123,23 @@ function ThreadView() {
   return (
     <main className="flex min-h-[80dvh] flex-col px-5 py-5">
       <div>
-        {conversation.otherUser.fictional ? (
-          <p className="badge mb-3 bg-white/6 text-[var(--muted)]">Fictional preview profile</p>
-        ) : null}
         <h1 className="display text-3xl">
           {conversation.otherUser.displayName}, {conversation.otherUser.age}
         </h1>
         <div className="mt-2">
           <ActivityBadge label={conversation.otherUser.activityLabel} onlineNow={conversation.otherUser.onlineNow} />
         </div>
-        <p className="mt-2 text-sm text-[var(--green)]">{remaining(conversation.expiresAt, conversation.serverNow)}</p>
-        <p className="muted mt-1 text-xs">Messages disappear from RUUP? at 7 a.m. They can still be screenshotted.</p>
+        <p className="mt-2 text-sm text-[var(--green)]">
+          {remaining(conversation.expiresAt, conversation.serverNow, Boolean(conversation.keptPastMorning))}
+        </p>
+        <p className="muted mt-1 text-xs">Messages disappear from RUUP at 7 a.m. They can still be screenshotted.</p>
+        {conversation.keptPastMorning ? (
+          <p className="badge mt-3 bg-[rgba(57,232,121,0.16)] text-[var(--green)]">Kept past 7 a.m.</p>
+        ) : conversation.canKeep ? (
+          <button className="badge mt-3 bg-white/6 text-[var(--text)]" type="button" onClick={() => keepPastMorning()}>
+            Keep past 7 a.m.
+          </button>
+        ) : null}
       </div>
       <div className="mt-5 flex-1 space-y-3">
         {conversation.messages.map((message) => (
@@ -141,7 +157,9 @@ function ThreadView() {
           </div>
         ) : null}
       </div>
-      {conversation.restriction ? <p className="muted mt-4 text-sm">{conversation.restriction}</p> : null}
+      {conversation.restriction && conversation.restriction !== "Kept past 7 a.m." ? (
+        <p className="muted mt-4 text-sm">{conversation.restriction}</p>
+      ) : null}
       {error ? <p className="mt-2 text-sm text-[var(--danger)]">{error}</p> : null}
       {conversation.messages.at(-1)?.mine ? (
         <button className="btn btn-ghost mt-4 w-full" type="button" onClick={simulateReply}>

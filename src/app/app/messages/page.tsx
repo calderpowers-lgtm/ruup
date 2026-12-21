@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ActivityBadge } from "@/components/ActivityBadge";
 import { ClosedScreen } from "@/components/ClosedScreen";
 import { api, ApiError } from "@/lib/client";
 import type { InboxItem } from "@/lib/types";
@@ -36,9 +35,13 @@ export default function InboxPage() {
   const items = tab === "requests" ? requests : conversations;
 
   return (
-    <main className="px-6 py-6">
-      <h1 className="display text-4xl">Inbox</h1>
-      <p className="muted mt-2">Requests and chats disappear from the app at 7 a.m. Screenshots can still exist outside RUUP?</p>
+    <main className="px-5 py-5">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="display text-4xl">Inbox</h1>
+        <span className="rounded-full bg-white/6 px-2.5 py-1 text-[11px] font-bold text-[var(--muted)]">
+          Resets at 7:00 a.m.
+        </span>
+      </div>
       {error ? <p className="mt-4 text-sm text-[var(--danger)]">{error}</p> : null}
       <div className="mt-5 grid grid-cols-2 gap-2">
         <button
@@ -61,23 +64,37 @@ export default function InboxPage() {
           <p className="muted text-sm">{tab === "requests" ? "No requests tonight." : "No chats yet."}</p>
         ) : null}
         {items.map((item) => (
-          <Link key={item.id} href={`/app/thread/?id=${item.id}`} className="card block p-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-bold">
-                {item.otherUser.displayName}, {item.otherUser.age}
+          <Link key={item.id} href={`/app/thread/?id=${item.id}`} className="card flex items-center gap-3 p-3">
+            <div className="relative h-14 w-14 shrink-0">
+              {item.otherUser.photos[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={item.otherUser.photos[0]}
+                  alt=""
+                  className="h-14 w-14 rounded-full object-cover object-top"
+                />
+              ) : (
+                <div className="h-14 w-14 rounded-full bg-white/8" />
+              )}
+              {item.otherUser.onlineNow ? (
+                <span className="absolute right-0 bottom-0 h-3.5 w-3.5 rounded-full border-2 border-[#1e211e] bg-[var(--green)]" />
+              ) : null}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-3">
+                <p className="truncate font-bold">
+                  {item.otherUser.displayName}, {item.otherUser.age}
+                </p>
+                <span className="muted shrink-0 text-xs">{stamp(item.lastMessageAt)}</span>
+              </div>
+              <p className="muted mt-1 line-clamp-1 text-sm">
+                {me.privatePreviews ? "New message" : item.lastMessage}
               </p>
-              <span className="muted text-xs">{stamp(item.lastMessageAt)}</span>
+              {item.keptPastMorning ? (
+                <p className="mt-1 text-xs text-[var(--green)]">Kept past 7 a.m.</p>
+              ) : null}
             </div>
-            {item.otherUser.fictional ? (
-              <p className="badge mt-2 bg-white/6 text-[var(--muted)]">Fictional preview profile</p>
-            ) : null}
-            <p className="muted mt-1 line-clamp-2 text-sm">
-              {me.privatePreviews ? "New message" : item.lastMessage}
-            </p>
-            <div className="mt-2 flex items-center justify-between">
-              <ActivityBadge label={item.otherUser.activityLabel} onlineNow={item.otherUser.onlineNow} />
-              {item.unreadCount > 0 ? <span className="text-[var(--green)]">{item.unreadCount}</span> : null}
-            </div>
+            {item.unreadCount > 0 ? <span className="text-[var(--green)]">{item.unreadCount}</span> : null}
           </Link>
         ))}
       </div>

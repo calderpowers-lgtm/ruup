@@ -91,6 +91,9 @@ export default function OnboardingPage() {
       <p className="badge mt-6 bg-white/6 text-[var(--muted)]">Set your profile</p>
       <h1 className="display mt-5 text-4xl">How you show up tonight</h1>
       <p className="muted mt-3 leading-7">Five photo slots. At least one clear face photo is required.</p>
+      <p className="muted mt-2 text-sm leading-6">
+        You must be 18 or older. Chats disappear from RUUP at 7 a.m. Screenshots can still exist outside the app.
+      </p>
       <button
         className="btn btn-ghost mt-4 w-full"
         type="button"

@@ -63,7 +63,6 @@ export default function SignupPage() {
       <p className="muted mt-6 text-sm">
         Already here? <Link href="/login" className="text-[var(--green)]">Sign in</Link>
       </p>
-      <p className="badge mt-4 bg-white/6 text-[var(--muted)]">Browser-only preview · fictional profiles</p>
       <PreviewControls />
     </main>
   );

@@ -130,6 +130,8 @@ function emptyProfile(userId: string, timeZone: string, now: Date): ProfileRecor
     notifyEnabled: false,
     privatePreviews: false,
     profileComplete: false,
+    maxIncomingRequestsPerHour: null,
+    requirePromptReply: false,
   };
 }
 
@@ -152,6 +154,7 @@ function toPublic(profile: ProfileRecord, age: number, extras?: Partial<PublicPr
     prompts: profile.prompts ?? [],
     verified: profile.verificationStatus === "approved",
     fictional: isDemoId(profile.userId),
+    requirePromptReply: Boolean(profile.requirePromptReply),
     ...extras,
   };
 }
@@ -162,6 +165,11 @@ function blockedEitherWay(state: PreviewState, a: string, b: string): boolean {
       (block.blockerId === a && block.blockedId === b) ||
       (block.blockerId === b && block.blockedId === a),
   );
+}
+
+function bothHaveMessaged(state: PreviewState, conversationId: string, userA: string, userB: string) {
+  const messages = state.messages.filter((message) => message.conversationId === conversationId);
+  return messages.some((message) => message.senderId === userA) && messages.some((message) => message.senderId === userB);
 }
 
 function cleanup(state: PreviewState, now: Date) {
@@ -182,16 +190,27 @@ function cleanup(state: PreviewState, now: Date) {
         .filter(
           (conversation) =>
             conversation.sessionId === ended &&
+            !conversation.keptPastMorning &&
             (conversation.userA === profile.userId || conversation.userB === profile.userId),
         )
         .map((conversation) => conversation.id);
       state.conversations = state.conversations.filter((conversation) => !doomed.includes(conversation.id));
       state.messages = state.messages.filter((message) => !doomed.includes(message.conversationId));
+    } else if (night.sessionId) {
+      const bounds = sessionBounds(night.sessionId, profile.timeZone);
+      for (const conversation of state.conversations) {
+        if (!conversation.keptPastMorning) continue;
+        if (conversation.userA !== profile.userId && conversation.userB !== profile.userId) continue;
+        conversation.sessionId = night.sessionId;
+        conversation.expiresAt = bounds.closesAt.toISOString();
+      }
     }
   }
-  state.conversations = state.conversations.filter(
-    (conversation) => new Date(conversation.expiresAt).getTime() > now.getTime(),
-  );
+  state.conversations = state.conversations.filter((conversation) => {
+    if (conversation.keptPastMorning) return true;
+    if (getNightSession(now, conversation.timeZone || "UTC").phase === "closed") return false;
+    return new Date(conversation.expiresAt).getTime() > now.getTime();
+  });
   const live = new Set(state.conversations.map((conversation) => conversation.id));
   state.messages = state.messages.filter((message) => live.has(message.conversationId));
 }
@@ -210,7 +229,7 @@ function listInbox(state: PreviewState, user: UserRecord, now: Date) {
   const requests: InboxItem[] = [];
   const conversations: InboxItem[] = [];
   for (const row of state.conversations) {
-    if (row.sessionId !== sessionId) continue;
+    if (row.sessionId !== sessionId && !row.keptPastMorning) continue;
     if (row.userA !== user.id && row.userB !== user.id) continue;
     const otherId = row.userA === user.id ? row.userB : row.userA;
     if (blockedEitherWay(state, user.id, otherId)) continue;
@@ -231,6 +250,7 @@ function listInbox(state: PreviewState, user: UserRecord, now: Date) {
       unreadCount: messages.filter((message) => message.senderId !== user.id && !message.readAt).length,
       expiresAt: row.expiresAt,
       initiatorId: row.initiatorId,
+      keptPastMorning: Boolean(row.keptPastMorning),
     };
     if (row.status === "request" && row.initiatorId !== user.id) requests.push(item);
     else conversations.push(item);
@@ -270,6 +290,8 @@ function getMe(state: PreviewState, user: UserRecord, now: Date): MeResponse {
     notifyEnabled: profile.notifyEnabled,
     privatePreviews: profile.privatePreviews,
     profileComplete: profile.profileComplete,
+    maxIncomingRequestsPerHour: profile.maxIncomingRequestsPerHour ?? null,
+    requirePromptReply: Boolean(profile.requirePromptReply),
     hasLocation: profile.lat != null && profile.lng != null,
     onDanceFloor: Boolean(status?.isUp),
     canJoinDanceFloor: canJoin(profile),
@@ -309,6 +331,11 @@ function conversationView(state: PreviewState, user: UserRecord, conversationId:
       restriction = "Reply to open the conversation.";
     }
   }
+  const keptPastMorning = Boolean(conversation.keptPastMorning);
+  const canKeep =
+    conversation.status === "active" &&
+    bothHaveMessaged(state, conversation.id, conversation.userA, conversation.userB) &&
+    !keptPastMorning;
   return {
     id: conversation.id,
     status: conversation.status,
@@ -320,7 +347,9 @@ function conversationView(state: PreviewState, user: UserRecord, conversationId:
     expiresAt: conversation.expiresAt,
     serverNow: now.toISOString(),
     canSend,
-    restriction,
+    restriction: keptPastMorning ? "Kept past 7 a.m." : restriction,
+    keptPastMorning,
+    canKeep,
     messages: messages.map((message) => ({
       id: message.id,
       senderId: message.senderId,
@@ -363,7 +392,7 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       throw new ApiError(400, "AGE_GATE", "Confirm you are 18 or older.");
     }
     if (!isAdult(dateOfBirth, now, timeZone)) {
-      throw new ApiError(403, "UNDERAGE", "RUUP? is for adults 18 and older.");
+      throw new ApiError(403, "UNDERAGE", "RUUP is for adults 18 and older.");
     }
     if (state.users.some((user) => user.email === email && !user.deletedAt)) {
       throw new ApiError(409, "EMAIL_TAKEN", "That email already has an account.");
@@ -512,6 +541,14 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
     profile.maxAge = Math.max(profile.minAge, Math.min(99, Number(body.maxAge ?? profile.maxAge)));
     profile.maxDistanceMi = Math.max(1, Math.min(50, Number(body.maxDistanceMi ?? profile.maxDistanceMi)));
     if (typeof body.includeTransProfiles === "boolean") profile.includeTransProfiles = body.includeTransProfiles;
+    if (body.maxIncomingRequestsPerHour === null || body.maxIncomingRequestsPerHour === "unlimited") {
+      profile.maxIncomingRequestsPerHour = null;
+    } else if (body.maxIncomingRequestsPerHour != null) {
+      const limit = Number(body.maxIncomingRequestsPerHour);
+      if (limit === 5 || limit === 10) profile.maxIncomingRequestsPerHour = limit;
+      else if (limit === 0) profile.maxIncomingRequestsPerHour = null;
+    }
+    if (typeof body.requirePromptReply === "boolean") profile.requirePromptReply = body.requirePromptReply;
     profile.preferencesComplete = true;
     persist(state);
     return getMe(state, user, now) as T;
@@ -775,6 +812,26 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       return conversation.sessionId === sessionId && conversation.userA === a && conversation.userB === b;
     });
     if (existing) return conversationView(state, user, existing.id, now) as T;
+    const recipient = state.profiles.find((item) => item.userId === recipientId);
+    if (recipient?.requirePromptReply) {
+      const promptReply = String(body.promptReply ?? "").trim();
+      const prompts = recipient.prompts ?? [];
+      if (prompts.length && !prompts.some((item) => item.prompt === promptReply)) {
+        throw new ApiError(400, "PROMPT_REPLY_REQUIRED", "Reply to one of their prompts to send a request.");
+      }
+    }
+    const hourAgo = now.getTime() - 60 * 60 * 1000;
+    const incomingLimit = recipient?.maxIncomingRequestsPerHour ?? null;
+    if (incomingLimit != null) {
+      const recentIncoming = state.conversations.filter((conversation) => {
+        if (conversation.initiatorId === recipientId) return false;
+        if (conversation.userA !== recipientId && conversation.userB !== recipientId) return false;
+        return new Date(conversation.createdAt).getTime() >= hourAgo;
+      }).length;
+      if (recentIncoming >= incomingLimit) {
+        throw new ApiError(429, "INCOMING_LIMIT", "This person is not taking more requests right now.");
+      }
+    }
     const used = state.limits.find((item) => item.userId === user.id && item.sessionId === sessionId)?.newConversations ?? 0;
     if (used >= NIGHT_LIMIT) throw new ApiError(429, "RATE_LIMIT", "You have reached tonight's new conversation limit.");
     const [userA, userB] = pairKey(user.id, recipientId);
@@ -791,6 +848,8 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       createdAt: now.toISOString(),
       expiresAt: bounds.closesAt.toISOString(),
       lastMessageAt: now.toISOString(),
+      keptPastMorning: false,
+      keepRequestedBy: [],
     });
     state.messages.push({
       id: newId(),
@@ -814,7 +873,7 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
     return inbox as T;
   }
 
-  const conversationMatch = url.pathname.match(/^\/api\/conversations\/([^/]+)(?:\/(messages|read|dismiss|simulate-reply))?$/);
+  const conversationMatch = url.pathname.match(/^\/api\/conversations\/([^/]+)(?:\/(messages|read|dismiss|simulate-reply|keep))?$/);
   if (conversationMatch) {
     const conversationId = decodeURIComponent(conversationMatch[1]);
     const action = conversationMatch[2];
@@ -832,6 +891,25 @@ export async function previewRequest<T>(path: string, init?: RequestInit): Promi
       }
       persist(state);
       return { ok: true } as T;
+    }
+    if (action === "keep" && method === "POST") {
+      const conversation = state.conversations.find((item) => item.id === conversationId);
+      if (!conversation || (conversation.userA !== user.id && conversation.userB !== user.id)) {
+        throw new ApiError(404, "NOT_FOUND", "Conversation not found.");
+      }
+      if (conversation.status !== "active" || !bothHaveMessaged(state, conversation.id, conversation.userA, conversation.userB)) {
+        throw new ApiError(400, "KEEP_UNAVAILABLE", "Keep past 7 a.m. opens after both people have messaged.");
+      }
+      const requested = new Set(conversation.keepRequestedBy ?? []);
+      requested.add(user.id);
+      const otherId = conversation.userA === user.id ? conversation.userB : conversation.userA;
+      if (isDemoId(otherId)) requested.add(otherId);
+      conversation.keepRequestedBy = [...requested];
+      if (requested.has(conversation.userA) && requested.has(conversation.userB)) {
+        conversation.keptPastMorning = true;
+      }
+      persist(state);
+      return conversationView(state, user, conversationId, now) as T;
     }
     if (action === "dismiss" && method === "POST") {
       const conversation = state.conversations.find((item) => item.id === conversationId);

@@ -67,6 +67,8 @@ export interface ProfileRecord {
   notifyEnabled: boolean;
   privatePreviews: boolean;
   profileComplete: boolean;
+  maxIncomingRequestsPerHour?: number | null;
+  requirePromptReply?: boolean;
 }
 
 export interface PhotoRecord {
@@ -102,6 +104,8 @@ export interface ConversationRecord {
   createdAt: string;
   expiresAt: string;
   lastMessageAt: string | null;
+  keptPastMorning?: boolean;
+  keepRequestedBy?: string[];
 }
 
 export interface MessageRecord {
@@ -144,6 +148,7 @@ export interface PublicProfile {
   distanceLabel?: string;
   activityLabel?: string;
   onlineNow?: boolean;
+  requirePromptReply?: boolean;
 }
 
 export interface MeResponse {
@@ -168,6 +173,8 @@ export interface MeResponse {
   notifyEnabled: boolean;
   privatePreviews: boolean;
   profileComplete: boolean;
+  maxIncomingRequestsPerHour?: number | null;
+  requirePromptReply?: boolean;
   hasLocation: boolean;
   onDanceFloor: boolean;
   canJoinDanceFloor: boolean;
@@ -187,6 +194,7 @@ export interface InboxItem {
   unreadCount: number;
   expiresAt: string;
   initiatorId: string;
+  keptPastMorning?: boolean;
 }
 
 export interface ConversationView {
@@ -198,6 +206,8 @@ export interface ConversationView {
   serverNow: string;
   canSend: boolean;
   restriction: string | null;
+  keptPastMorning?: boolean;
+  canKeep?: boolean;
   messages: Array<{
     id: string;
     senderId: string;

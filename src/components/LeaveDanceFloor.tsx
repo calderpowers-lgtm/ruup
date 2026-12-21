@@ -10,9 +10,11 @@ export const LEAVE_CONFIRMATION =
 export function LeaveDanceFloor({
   onLeft,
   compact = false,
+  pill = false,
 }: {
   onLeft: () => Promise<void> | void;
   compact?: boolean;
+  pill?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
@@ -35,11 +37,17 @@ export function LeaveDanceFloor({
   return (
     <>
       <button
-        className={compact ? "btn btn-ghost min-h-10 w-full text-sm" : "btn btn-ghost w-full"}
+        className={
+          pill
+            ? "badge border border-[var(--line)] bg-transparent text-[var(--text)]"
+            : compact
+              ? "btn btn-ghost min-h-10 w-full text-sm"
+              : "btn btn-ghost w-full"
+        }
         type="button"
         onClick={() => setOpen(true)}
       >
-        Leave the dance floor
+        {pill ? "Leave" : "Leave the dance floor"}
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(

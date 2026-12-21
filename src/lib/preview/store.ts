@@ -12,9 +12,9 @@ import type {
   UserRecord,
 } from "../types";
 
-export const PREVIEW_STORE_KEY = "ruup.preview.v3";
-export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v2", "ruup.preview.v1"];
-export const CATALOG_VERSION = 3;
+export const PREVIEW_STORE_KEY = "ruup.preview.v4";
+export const LEGACY_PREVIEW_STORE_KEYS = ["ruup.preview.v3", "ruup.preview.v2", "ruup.preview.v1"];
+export const CATALOG_VERSION = 4;
 export const DEMO_GUEST_ID = "preview-guest";
 
 export interface PreviewClock {
@@ -78,6 +78,8 @@ function demoProfile(person: (typeof DEMO_PEOPLE)[number], index: number): {
       notifyEnabled: false,
       privatePreviews: false,
       profileComplete: true,
+      maxIncomingRequestsPerHour: null,
+      requirePromptReply: false,
     },
   };
 }
@@ -135,6 +137,22 @@ function refreshDemoCatalog(state: PreviewState): PreviewState {
   };
 }
 
+function withPreviewDefaults(state: PreviewState): PreviewState {
+  return {
+    ...state,
+    profiles: state.profiles.map((profile) => ({
+      ...profile,
+      maxIncomingRequestsPerHour: profile.maxIncomingRequestsPerHour ?? null,
+      requirePromptReply: Boolean(profile.requirePromptReply),
+    })),
+    conversations: state.conversations.map((conversation) => ({
+      ...conversation,
+      keptPastMorning: Boolean(conversation.keptPastMorning),
+      keepRequestedBy: conversation.keepRequestedBy ?? [],
+    })),
+  };
+}
+
 function needsCatalogRefresh(state: PreviewState): boolean {
   if (state.catalogVersion !== CATALOG_VERSION) return true;
   const demoProfiles = state.profiles.filter((profile) => profile.userId.startsWith("demo-"));
@@ -164,7 +182,8 @@ export function loadPreviewState(): PreviewState {
       savePreviewState(fresh);
       return fresh;
     }
-    const next = needsCatalogRefresh(parsed) ? refreshDemoCatalog(parsed) : parsed;
+    const refreshed = needsCatalogRefresh(parsed) ? refreshDemoCatalog(parsed) : parsed;
+    const next = withPreviewDefaults(refreshed);
     savePreviewState(next);
     for (const key of LEGACY_PREVIEW_STORE_KEYS) window.localStorage.removeItem(key);
     return next;
@@ -235,6 +254,8 @@ function ensureDemoGuest(state: PreviewState, now: Date, timeZone: string) {
       notifyEnabled: false,
       privatePreviews: false,
       profileComplete: true,
+      maxIncomingRequestsPerHour: null,
+      requirePromptReply: false,
     };
     state.profiles.push(profile);
   } else {
@@ -253,17 +274,13 @@ function ensureDemoGuest(state: PreviewState, now: Date, timeZone: string) {
       profile.lng = -73.99;
       profile.locationUpdatedAt = now.toISOString();
     }
+    if (profile.maxIncomingRequestsPerHour === undefined) profile.maxIncomingRequestsPerHour = null;
+    if (profile.requirePromptReply == null) profile.requirePromptReply = false;
   }
   return profile;
 }
 
 function seedDemoInbox(state: PreviewState, now: Date, timeZone: string, sessionId: string) {
-  const alreadySeeded = state.conversations.some(
-    (conversation) =>
-      conversation.sessionId === sessionId &&
-      (conversation.userA === DEMO_GUEST_ID || conversation.userB === DEMO_GUEST_ID),
-  );
-  if (alreadySeeded) return;
   const expiresAt = sessionBounds(sessionId, timeZone).closesAt.toISOString();
 
   const requests = [
@@ -274,6 +291,7 @@ function seedDemoInbox(state: PreviewState, now: Date, timeZone: string, session
   for (const request of requests) {
     const [userA, userB] = pairKey(DEMO_GUEST_ID, request.id);
     const conversationId = `demo-request-${request.id}`;
+    if (state.conversations.some((conversation) => conversation.id === conversationId)) continue;
     const createdAt = minutesBefore(now, request.minutesAgo);
     state.conversations.push({
       id: conversationId,
@@ -321,6 +339,7 @@ function seedDemoInbox(state: PreviewState, now: Date, timeZone: string, session
   for (const chat of chats) {
     const [userA, userB] = pairKey(DEMO_GUEST_ID, chat.id);
     const conversationId = `demo-chat-${chat.id}`;
+    if (state.conversations.some((conversation) => conversation.id === conversationId)) continue;
     const lastAt = minutesBefore(now, chat.minutesAgo);
     state.conversations.push({
       id: conversationId,

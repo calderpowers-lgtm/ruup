@@ -14,6 +14,7 @@ function PersonView() {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [error, setError] = useState("");
   const [intro, setIntro] = useState("");
+  const [promptReply, setPromptReply] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ function PersonView() {
     try {
       const conversation = await api<ConversationView>("/api/conversations", {
         method: "POST",
-        body: JSON.stringify({ recipientId: id, body: intro }),
+        body: JSON.stringify({ recipientId: id, body: intro, promptReply }),
       });
       router.push(`/app/thread/?id=${conversation.id}`);
     } catch (err) {
@@ -51,7 +52,7 @@ function PersonView() {
       <div className="h-[42vh] bg-[#171917]">
         {photos[photoIndex] ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photos[photoIndex]} alt="" className="h-full w-full object-cover" />
+          <img src={photos[photoIndex]} alt="" className="h-full w-full object-cover object-top" />
         ) : null}
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto px-6">
@@ -64,7 +65,7 @@ function PersonView() {
           >
             {profile.photos[index] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.photos[index]} alt="" className="h-full w-full object-cover" />
+              <img src={profile.photos[index]} alt="" className="h-full w-full object-cover object-top" />
             ) : (
               <span className="muted flex h-full items-center justify-center text-[10px]">{index + 1}</span>
             )}
@@ -72,9 +73,6 @@ function PersonView() {
         ))}
       </div>
       <div className="px-6 py-5">
-        {profile.fictional ? (
-          <p className="badge mb-3 bg-white/6 text-[var(--muted)]">Fictional preview profile</p>
-        ) : null}
         <div className="flex items-center gap-2">
           <h1 className="display text-4xl">
             {profile.displayName}, {profile.age}
@@ -97,6 +95,23 @@ function PersonView() {
           </div>
         ) : null}
         <form className="mt-6 space-y-3" onSubmit={sendIntro}>
+          {profile.requirePromptReply && profile.prompts.length ? (
+            <div className="space-y-2">
+              <p className="text-sm font-bold">Reply to a prompt</p>
+              {profile.prompts.map((item) => (
+                <button
+                  key={item.prompt}
+                  className={`block w-full rounded-2xl border px-3 py-2 text-left text-sm ${
+                    promptReply === item.prompt ? "border-[var(--green)] bg-[rgba(57,232,121,0.12)]" : "border-[var(--line)]"
+                  }`}
+                  type="button"
+                  onClick={() => setPromptReply(item.prompt)}
+                >
+                  {item.prompt}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <textarea
             className="field min-h-24"
             maxLength={280}
@@ -104,7 +119,11 @@ function PersonView() {
             value={intro}
             onChange={(event) => setIntro(event.target.value)}
           />
-          <button className="btn btn-green w-full" type="submit">
+          <button
+            className="btn btn-green w-full"
+            disabled={!intro.trim() || Boolean(profile.requirePromptReply && profile.prompts.length && !promptReply)}
+            type="submit"
+          >
             Send a message
           </button>
         </form>

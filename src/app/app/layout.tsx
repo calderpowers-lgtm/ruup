@@ -21,6 +21,7 @@ export function useMe() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   async function refresh() {
     try {
@@ -53,24 +54,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <MeContext.Provider value={{ me, refresh }}>
-      <div className="phone-shell pb-28">
-        <header className="px-6 pt-5">
+      <div className="phone-shell flex min-h-dvh flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
+          <Wordmark size="sm" />
           <div className="flex items-center gap-2">
-            <Wordmark size="sm" />
-            {me?.id === "preview-guest" ? (
-              <span className="badge bg-[var(--green)] text-[#101110]">DEMO</span>
-            ) : null}
+            <button
+              className="badge bg-[var(--green)] text-[#101110]"
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+            >
+              DEMO
+            </button>
+            {me?.onDanceFloor ? <LeaveDanceFloor pill onLeft={refresh} /> : null}
           </div>
-          <p className="muted mt-2 text-xs">Browser-only preview · fictional profiles</p>
-          {me?.onDanceFloor ? (
-            <div className="mt-3">
-              <LeaveDanceFloor compact onLeft={refresh} />
-            </div>
-          ) : null}
         </header>
-        {children}
+        <div className="flex min-h-0 flex-1 flex-col pb-[4.75rem]">{children}</div>
         <BottomNav unread={me?.unreadCount ?? 0} />
-        <PreviewControls />
+        <PreviewControls trigger={false} open={previewOpen} onOpenChange={setPreviewOpen} />
       </div>
     </MeContext.Provider>
   );

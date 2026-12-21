@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { IncomingRequestsFields } from "@/components/IncomingRequestsFields";
 import { api, ApiError } from "@/lib/client";
 import { GENDER_LABELS, GENDERS, type Gender, type TransIdentity } from "@/lib/types";
 import { useMe } from "../layout";
@@ -14,6 +15,8 @@ export default function SettingsPage() {
   const [includeTrans, setIncludeTrans] = useState(true);
   const [transIdentity, setTransIdentity] = useState<TransIdentity>("undisclosed");
   const [consent, setConsent] = useState(false);
+  const [incomingLimit, setIncomingLimit] = useState<number | null>(null);
+  const [requirePromptReply, setRequirePromptReply] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -23,6 +26,8 @@ export default function SettingsPage() {
       setIncludeTrans(me.includeTransProfiles);
       setTransIdentity(me.transgenderIdentity);
       setConsent(me.transFilterConsent);
+      setIncomingLimit(me.maxIncomingRequestsPerHour ?? null);
+      setRequirePromptReply(Boolean(me.requirePromptReply));
     }, 0);
     return () => window.clearTimeout(start);
   }, [me]);
@@ -53,6 +58,8 @@ export default function SettingsPage() {
           maxAge: Number(form.get("maxAge")),
           maxDistanceMi: Number(form.get("maxDistanceMi")),
           includeTransProfiles: includeTrans,
+          maxIncomingRequestsPerHour: incomingLimit,
+          requirePromptReply,
         }),
       });
       if (form.get("notifyEnabled") === "on" && "Notification" in window) {
@@ -69,6 +76,9 @@ export default function SettingsPage() {
       <h1 className="display text-4xl">You</h1>
       <p className="muted mt-2">
         Age {me.age} · {me.verified ? "Verified" : `Verification ${me.verificationStatus}`} · profile stays after 7 a.m.
+      </p>
+      <p className="muted mt-2 text-sm leading-6">
+        Requests and chats disappear from RUUP at 7 a.m. Screenshots can still exist outside the app.
       </p>
       <form className="mt-6 space-y-4" onSubmit={save}>
         <input className="field" name="displayName" defaultValue={me.displayName} />
@@ -123,6 +133,12 @@ export default function SettingsPage() {
           />
           <span>Include transgender profiles in discovery.</span>
         </label>
+        <IncomingRequestsFields
+          maxIncomingRequestsPerHour={incomingLimit}
+          requirePromptReply={requirePromptReply}
+          onLimitChange={setIncomingLimit}
+          onPromptReplyChange={setRequirePromptReply}
+        />
         <label className="flex items-center gap-3 text-sm">
           <input name="notifyEnabled" type="checkbox" defaultChecked={me.notifyEnabled} />
           Optional notifications

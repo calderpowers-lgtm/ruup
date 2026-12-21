@@ -45,7 +45,6 @@ export default function LoginPage() {
       <p className="muted mt-6 text-sm">
         New here? <Link href="/signup" className="text-[var(--green)]">Create account</Link>
       </p>
-      <p className="badge mt-4 bg-white/6 text-[var(--muted)]">Browser-only preview · fictional profiles</p>
       <PreviewControls />
     </main>
   );

@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ActivityBadge } from "@/components/ActivityBadge";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { ClosedScreen } from "@/components/ClosedScreen";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { withBasePath } from "@/lib/base-path";
@@ -10,14 +9,23 @@ import { api, ApiError } from "@/lib/client";
 import type { PublicProfile } from "@/lib/types";
 import { useMe } from "../layout";
 
+function compactActivity(person: PublicProfile) {
+  if (person.onlineNow) return "Online now";
+  return (person.activityLabel || "Active earlier tonight").replace("minutes ago", "min ago");
+}
+
 export default function NearbyPage() {
   const { me } = useMe();
   const [people, setPeople] = useState<PublicProfile[]>([]);
   const [emptyReason, setEmptyReason] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [canUndo, setCanUndo] = useState(false);
   const [intro, setIntro] = useState("");
+  const [promptReply, setPromptReply] = useState("");
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [undoOpen, setUndoOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const startX = useRef<number | null>(null);
+  const undoTimer = useRef<number | null>(null);
 
   async function load() {
     if (!me || me.night.phase !== "open" || !me.onDanceFloor) return;
@@ -25,7 +33,6 @@ export default function NearbyPage() {
       const data = await api<{ people: PublicProfile[]; emptyReason: string | null; canUndo: boolean }>("/api/discover");
       setPeople(data.people);
       setEmptyReason(data.emptyReason);
-      setCanUndo(data.canUndo);
       setError("");
     } catch (err) {
       setPeople([]);
@@ -38,83 +45,95 @@ export default function NearbyPage() {
     const start = window.setTimeout(() => {
       void load();
     }, 0);
-    return () => window.clearTimeout(start);
+    return () => {
+      window.clearTimeout(start);
+      if (undoTimer.current != null) window.clearTimeout(undoTimer.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
+
+  function showUndoToast() {
+    setUndoOpen(true);
+    if (undoTimer.current != null) window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setUndoOpen(false), 4200);
+  }
 
   async function pass(userId: string) {
     await api("/api/passes", { method: "POST", body: JSON.stringify({ userId }) });
     setIntro("");
+    setPromptReply("");
+    setComposerOpen(false);
     await load();
+    showUndoToast();
   }
 
   async function undo() {
     await api("/api/passes/undo", { method: "POST" });
+    setUndoOpen(false);
     await load();
   }
 
-  async function sendIntro(userId: string) {
-    const conversation = await api<{ id: string }>("/api/conversations", {
-      method: "POST",
-      body: JSON.stringify({ recipientId: userId, body: intro }),
-    });
-    window.location.href = withBasePath(`/app/thread/?id=${conversation.id}`);
+  async function sendIntro(event: FormEvent, userId: string) {
+    event.preventDefault();
+    setSending(true);
+    setError("");
+    try {
+      const conversation = await api<{ id: string }>("/api/conversations", {
+        method: "POST",
+        body: JSON.stringify({ recipientId: userId, body: intro, promptReply }),
+      });
+      window.location.href = withBasePath(`/app/thread/?id=${conversation.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not send that intro.");
+      setSending(false);
+    }
   }
 
   if (!me) return <main className="px-6 py-10 muted">Loading…</main>;
   if (me.night.phase === "closed") return <ClosedScreen night={me.night} />;
 
   const current = people[0];
+  const needsPrompt = Boolean(current?.requirePromptReply && (current.prompts?.length ?? 0) > 0);
 
   return (
-    <main className="px-5 py-4">
-      <h1 className="display text-3xl">Dance floor</h1>
-      <p className="muted mt-1 text-sm">Swipe left to pass. Send a message if you want to meet.</p>
-      <p className="badge mt-3 bg-white/6 text-[var(--muted)]">Fictional preview profiles · not real nearby users</p>
-
+    <main className="relative flex min-h-0 flex-1 flex-col">
       {!me.onDanceFloor ? (
-        <div className="card mt-6 p-5">
+        <div className="card mx-4 mt-4 p-5">
           <p>Join the dance floor on Home to see who is nearby tonight.</p>
         </div>
       ) : null}
 
-      {error ? (
-        <div className="card mt-6 p-5">
+      {error && !composerOpen ? (
+        <div className="card mx-4 mt-4 p-5">
           <p className="font-bold">Connection error</p>
           <p className="muted mt-2">{error}</p>
         </div>
       ) : null}
 
       {emptyReason === "location_denied" || (!me.hasLocation && me.onDanceFloor) ? (
-        <div className="card mt-6 p-5">
+        <div className="card mx-4 mt-4 p-5">
           <p className="font-bold">Location permission needed</p>
-          <p className="muted mt-2">This browser preview can use a coarse location. Distances shown for fictional profiles are demo labels.</p>
+          <p className="muted mt-2">This browser preview can use a coarse location. Distances shown are demo labels.</p>
         </div>
       ) : null}
 
       {emptyReason === "nobody" ? (
-        <div className="card mt-6 p-5">
+        <div className="card mx-4 mt-4 p-5">
           <p className="font-bold">Nobody nearby yet</p>
           <p className="muted mt-2">When someone compatible joins the dance floor, they will appear here.</p>
         </div>
       ) : null}
 
       {emptyReason === "filters" ? (
-        <div className="card mt-6 p-5">
+        <div className="card mx-4 mt-4 p-5">
           <p className="font-bold">No one matches right now</p>
           <p className="muted mt-2">People only appear when both of you are a mutual fit. Filter reasons stay private.</p>
         </div>
       ) : null}
 
-      {canUndo ? (
-        <button className="btn btn-ghost mt-4 w-full" type="button" onClick={undo}>
-          Undo last pass
-        </button>
-      ) : null}
-
       {current ? (
-          <article
-          className="card mt-5 overflow-hidden"
+        <article
+          className="relative min-h-0 flex-1 overflow-hidden bg-[#171917]"
           style={{ touchAction: "pan-y" }}
           onPointerDown={(event) => {
             startX.current = event.clientX;
@@ -129,45 +148,110 @@ export default function NearbyPage() {
             startX.current = null;
           }}
         >
-          <Link href={`/app/person/?id=${current.id}`} className="block">
-            <div className="h-[34vh] bg-[#171917]">
-              {current.photos[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={current.photos[0]} alt="" className="h-full w-full object-cover" />
-              ) : null}
-            </div>
-            <div className="p-3">
+          <Link href={`/app/person/?id=${current.id}`} className="absolute inset-0 block">
+            {current.photos[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={current.photos[0]}
+                alt=""
+                className="h-full w-full object-cover object-top"
+              />
+            ) : null}
+          </Link>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/78 to-transparent px-4 pt-24 pb-4">
+            <div className="pointer-events-auto">
               <div className="flex items-center gap-2">
-                <p className="display text-2xl">
+                <p className="display text-[1.85rem] leading-none">
                   {current.displayName}, {current.age}
                 </p>
-                <VerifiedBadge verified={current.verified} />
+                <VerifiedBadge verified={current.verified} compact />
               </div>
-              <p className="badge mt-2 bg-white/6 text-[var(--muted)]">Fictional preview profile</p>
-              <p className="muted mt-2 text-sm">{current.distanceLabel}</p>
-              <div className="mt-2">
-                <ActivityBadge label={current.activityLabel} onlineNow={current.onlineNow} />
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/86">
+                <span>{current.distanceLabel}</span>
+                <span className={`flex items-center gap-1.5 ${current.onlineNow ? "text-[var(--green)]" : "text-white/70"}`}>
+                  <span
+                    className={`inline-block h-1.5 w-1.5 rounded-full ${current.onlineNow ? "bg-[var(--green)]" : "bg-white/50"}`}
+                    aria-hidden="true"
+                  />
+                  {compactActivity(current)}
+                </span>
               </div>
-            </div>
-          </Link>
-          <div className="space-y-3 px-3 pb-3">
-            <textarea
-              className="field min-h-14"
-              maxLength={280}
-              placeholder="One text intro. They'll see it in Requests."
-              value={intro}
-              onChange={(event) => setIntro(event.target.value)}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <button className="btn btn-ghost" type="button" onClick={() => pass(current.id)}>
-                Pass
-              </button>
-              <button className="btn btn-green whitespace-nowrap px-3 text-sm" type="button" onClick={() => sendIntro(current.id)}>
-                Send a message
-              </button>
+              <p className="mt-2 line-clamp-1 text-sm text-white/82">{current.bio || "On the dance floor tonight."}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <button className="btn btn-ghost min-h-12 bg-black/35" type="button" onClick={() => pass(current.id)}>
+                  Pass
+                </button>
+                <button
+                  className="btn btn-green min-h-12"
+                  type="button"
+                  onClick={() => {
+                    setComposerOpen(true);
+                    setError("");
+                  }}
+                >
+                  Message
+                </button>
+              </div>
             </div>
           </div>
         </article>
+      ) : null}
+
+      {undoOpen ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 z-30 flex justify-center px-4">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-[#1e211e] px-4 py-2 shadow-lg">
+            <p className="text-sm">Passed</p>
+            <button className="text-sm font-bold text-[var(--green)]" type="button" onClick={() => undo()}>
+              Undo
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {composerOpen && current ? (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setComposerOpen(false)}>
+          <form
+            className="w-full max-w-[430px] rounded-t-[28px] bg-[#171917] px-5 pt-4 pb-6"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => sendIntro(event, current.id)}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
+            <p className="display text-2xl">Message {current.displayName}</p>
+            <p className="muted mt-1 text-sm">One text intro. They will see it in Requests.</p>
+            {needsPrompt ? (
+              <div className="mt-4 space-y-2">
+                <p className="text-sm font-bold">Reply to a prompt</p>
+                {current.prompts.map((item) => (
+                  <button
+                    key={item.prompt}
+                    className={`block w-full rounded-2xl border px-3 py-2 text-left text-sm ${
+                      promptReply === item.prompt ? "border-[var(--green)] bg-[rgba(57,232,121,0.12)]" : "border-[var(--line)]"
+                    }`}
+                    type="button"
+                    onClick={() => setPromptReply(item.prompt)}
+                  >
+                    {item.prompt}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <textarea
+              className="field mt-4 min-h-24"
+              maxLength={280}
+              placeholder={needsPrompt ? "Write your reply." : "One text intro. They'll see it in Requests."}
+              value={intro}
+              onChange={(event) => setIntro(event.target.value)}
+            />
+            {error ? <p className="mt-2 text-sm text-[var(--danger)]">{error}</p> : null}
+            <button
+              className="btn btn-green mt-3 w-full"
+              disabled={sending || !intro.trim() || (needsPrompt && !promptReply)}
+              type="submit"
+            >
+              {sending ? "Sending…" : "Send"}
+            </button>
+          </form>
+        </div>
       ) : null}
     </main>
   );

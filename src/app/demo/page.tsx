@@ -27,7 +27,7 @@ export default function DemoPage() {
       <Wordmark size="sm" />
       <p className="badge mt-6 w-fit bg-[var(--green)] text-[#101110]">DEMO</p>
       <h1 className="display mt-5 text-4xl">Opening tonight.</h1>
-      <p className="muted mt-3 leading-7">Fictional profiles only. Nobody here is a real nearby user.</p>
+      <p className="muted mt-3 leading-7">Opening the dance floor.</p>
       {error ? <p className="mt-4 text-sm text-[var(--danger)]">{error}</p> : <p className="muted mt-6">Loading the dance floor…</p>}
     </main>
   );

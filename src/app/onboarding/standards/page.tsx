@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { IncomingRequestsFields } from "@/components/IncomingRequestsFields";
 import { PreviewControls } from "@/components/PreviewControls";
 import { Wordmark } from "@/components/Wordmark";
 import { api, ApiError } from "@/lib/client";
@@ -18,6 +19,8 @@ export default function StandardsPage() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [preferred, setPreferred] = useState<Gender[]>(["woman", "man", "nonbinary", "other"]);
   const [includeTrans, setIncludeTrans] = useState(true);
+  const [incomingLimit, setIncomingLimit] = useState<number | null>(null);
+  const [requirePromptReply, setRequirePromptReply] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -26,6 +29,8 @@ export default function StandardsPage() {
         setMe(next);
         setPreferred(next.preferredGenders);
         setIncludeTrans(next.includeTransProfiles);
+        setIncomingLimit(next.maxIncomingRequestsPerHour ?? null);
+        setRequirePromptReply(Boolean(next.requirePromptReply));
       })
       .catch(() => router.push("/login"));
   }, [router]);
@@ -42,6 +47,8 @@ export default function StandardsPage() {
           maxAge: Number(form.get("maxAge")),
           maxDistanceMi: Number(form.get("maxDistanceMi")),
           includeTransProfiles: includeTrans,
+          maxIncomingRequestsPerHour: incomingLimit,
+          requirePromptReply,
         }),
       });
       router.push("/app");
@@ -105,6 +112,12 @@ export default function StandardsPage() {
           />
           <span>Include transgender profiles in my discovery preferences.</span>
         </label>
+        <IncomingRequestsFields
+          maxIncomingRequestsPerHour={incomingLimit}
+          requirePromptReply={requirePromptReply}
+          onLimitChange={setIncomingLimit}
+          onPromptReplyChange={setRequirePromptReply}
+        />
         {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
         <button className="btn btn-green w-full" type="submit">
           Save standards
