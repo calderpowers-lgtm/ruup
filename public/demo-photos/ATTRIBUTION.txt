@@ -1,1 +1,2 @@
-Demo photos are royalty-free images from Unsplash and Pexels, bundled locally for the RUUP? browser preview. They depict fictional demo profiles and are not real nearby users.
+All demo profile portraits in this folder are AI-generated fictional portraits created for RUUP? Demo Mode.
+They do not depict real people or real nearby users.

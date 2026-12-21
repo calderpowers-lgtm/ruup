@@ -27,7 +27,18 @@ function photo(file: string) {
   return withBasePath(`/demo-photos/${file}`);
 }
 
+const EXTRA_CANDIDS = new Set(["mira", "sable", "rio", "quinn", "noor", "ari", "lena", "jun"]);
+
 function gallery(lead: string, nights: number[]) {
+  const base = lead.replace(/-1\.jpg$/, "");
+  if (EXTRA_CANDIDS.has(base)) {
+    return [
+      photo(lead),
+      photo(`${base}-2.jpg`),
+      photo(`${base}-3.jpg`),
+      ...nights.slice(0, 2).map((slot) => photo(`night-${slot}.jpg`)),
+    ];
+  }
   return [photo(lead), ...nights.map((slot) => photo(`night-${slot}.jpg`))];
 }
 
